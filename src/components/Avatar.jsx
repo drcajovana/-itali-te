@@ -1,14 +1,32 @@
+import { useEffect, useState } from "react";
 import { bojaAvatara, inicijaliNadimka } from "../lib/citaoci-logika.js";
+import { adresaSlike } from "../lib/slika-clana.js";
 
-// Krug sa inicijalima nadimka (prototip: .avatar). Boja je iz teme, po id-u člana. Samo nadimak:
-// prava imena drugih članova ekran nikad ne dobija.
-export default function Avatar({ id, nadimak, velika = false }) {
+const VELICINE = { mala: "size-11 text-[13px]", velika: "size-14 text-lg", profil: "size-24 text-3xl" };
+
+// Krug sa slikom člana, a bez nje sa inicijalima nadimka (prototip: .avatar). Boja je iz teme, po id-u člana.
+// `slika` je putanja u bucket-u; link dobija samo onaj koga Storage politika pušta. `natpis` zamenjuje inicijale
+// (zaglavlje: inicijali imena prijavljenog člana).
+export default function Avatar({ id, nadimak, slika = null, natpis = null, velika = false, velicina = null }) {
+  const [ucitana, setUcitana] = useState(null); // { slika, adresa }
+
+  useEffect(() => {
+    if (!slika) return;
+    let otkazano = false;
+    adresaSlike(slika).then((adresa) => !otkazano && setUcitana({ slika, adresa }));
+    return () => {
+      otkazano = true;
+    };
+  }, [slika]);
+
+  const adresa = slika && ucitana?.slika === slika ? ucitana.adresa : null;
+
   return (
     <span
       aria-hidden="true"
-      className={`flex flex-none items-center justify-center rounded-full font-semibold text-white ${bojaAvatara(id)} ${velika ? "size-14 text-lg" : "size-11 text-[13px]"}`}
+      className={`flex flex-none items-center justify-center overflow-hidden rounded-full font-semibold text-white ${bojaAvatara(id)} ${VELICINE[velicina ?? (velika ? "velika" : "mala")]}`}
     >
-      {inicijaliNadimka(nadimak)}
+      {adresa ? <img src={adresa} alt="" className="size-full object-cover" onError={() => setUcitana(null)} /> : (natpis ?? inicijaliNadimka(nadimak))}
     </span>
   );
 }

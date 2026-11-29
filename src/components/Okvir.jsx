@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import Avatar from "./Avatar.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { brojObavestenja } from "../lib/citaoci-logika.js";
 import { ucitajObavestenja } from "../lib/citaoci.js";
@@ -96,9 +97,9 @@ export default function Okvir() {
         <Link
           to="/profil"
           aria-label={tekst.meni.profil}
-          className="flex size-11 flex-none items-center justify-center rounded-full bg-bordo text-[13px] font-semibold text-white"
+          className="flex flex-none rounded-full"
         >
-          {inicijali(clan?.ime)}
+          <Avatar id={clan?.id} slika={clan?.avatar_url} natpis={inicijali(clan?.ime)} />
         </Link>
       </header>
 

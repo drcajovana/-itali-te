@@ -114,7 +114,8 @@ try {
   const NOVI_DOMENI_29 = ["pravoslavnarec.com", "portalibris.rs"];
   const NOVI_DOMENI = [...NOVI_DOMENI_28, ...NOVI_DOMENI_29];
   const ZANR30 = fajlovi.filter((f) => /^0030_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x))) await pusti(f);
+  const SLIKA31 = fajlovi.filter((f) => /^0031_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2079,6 +2080,64 @@ try {
   ok(pre30 === posle30 && (await otisakPolitika30()) === politikePre30, "0030 je idempotentna: drugo puštanje ne duplira funkcije i ne menja politike");
   r = await lista30(SRP);
   ok(!r.greska && r.redovi.length === 2, "posle drugog puštanja filter i dalje radi", r.greska?.message ?? r.redovi?.length);
+
+  // ───────── 0031: slika na profilu ─────────
+  faza("0031: slika na profilu (bucket nije javan; vide je sam član, povezani i bibliotekar; postavlja je samo član)");
+  for (const f of SLIKA31) await pusti(f);
+  const noviClan = async (n, uloga = "citalac") => {
+    const id = (await db.query("select gen_random_uuid() as id")).rows[0].id;
+    await db.query("insert into auth.users (id) values ($1)", [id]);
+    await db.query("insert into clanovi (id, broj_kartice, ime, nadimak, uloga) values ($1, $2, $3, $3, $4)", [id, `31${String(n).padStart(5, "0")}`, `Slika ${n}`, uloga]);
+    return id;
+  };
+  const [S1, S2, S3, SB] = [await noviClan(1), await noviClan(2), await noviClan(3), await noviClan(4, "bibliotekar")];
+  await db.query("insert into veze (pozivalac_id, pozvani_id, status) values ($1, $2, 'prihvacena'), ($1, $3, 'na_cekanju')", [S1, S2, S3]);
+  const b31 = (await db.query("select public, file_size_limit::int as v, allowed_mime_types as t from storage.buckets where id = 'slike-clanova'")).rows[0];
+  ok(b31.public === false && b31.v === 524288 && b31.t.join() === "image/jpeg,image/webp", "bucket slike-clanova: nije javan, 512 KB, samo jpeg i webp", b31);
+  const SL = `${S1}/1700000000000.webp`;
+  const UBACI = "insert into storage.objects (bucket_id, name, owner) values ('slike-clanova', $1, auth.uid()) returning name";
+  r = await kao("authenticated", S2, UBACI, [`${S1}/tudja.webp`]);
+  ok(Boolean(r.greska), "član ne može da pošalje fajl u tuđu fasciklu", r.redovi);
+  r = await kao("authenticated", SB, UBACI, [`${S1}/od-bibliotekara.webp`]);
+  ok(Boolean(r.greska), "ni bibliotekar ne postavlja sliku umesto člana", r.redovi);
+  r = await kao("authenticated", S1, UBACI, [`${S1}/x.svg`]);
+  ok(Boolean(r.greska), "druga ekstenzija se odbija", r.redovi);
+  r = await kao("authenticated", S1, UBACI, [SL]);
+  ok(!r.greska, "član šalje sliku u svoju fasciklu", r.greska?.message);
+  const SPISAK = "select name from storage.objects where bucket_id = 'slike-clanova'";
+  const vidi = async (sub) => (await kao("authenticated", sub, SPISAK)).redovi?.length;
+  ok((await vidi(S1)) === 1 && (await vidi(S2)) === 1 && (await vidi(SB)) === 1, "sliku vide sam član, povezani čitalac i bibliotekar");
+  ok((await vidi(S3)) === 0, "pozvani koji još nije prihvatio ne vidi sliku");
+  r = await kao("anon", null, SPISAK);
+  ok(nemaPrava(r) || r.redovi?.length === 0, "anon ne vidi sliku", r.redovi);
+
+  const POSTAVI = "update public.clanovi set avatar_url = $1 where id = $2 returning avatar_url";
+  r = await kao("authenticated", S1, POSTAVI, [`${S2}/tudja.webp`, S1]);
+  ok(r.greska?.code === "22023", "član ne može da upiše putanju iz tuđe fascikle", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", S1, POSTAVI, ["https://evil.com/x.jpg", S1]);
+  ok(r.greska?.code === "22023", "član ne može da upiše spoljašnju adresu", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", SB, POSTAVI, [SL, S2]);
+  ok(r.greska?.code === "42501", "bibliotekar ne postavlja sliku drugom članu", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", S1, POSTAVI, [SL, S1]);
+  ok(!r.greska && r.redovi[0]?.avatar_url === SL, "član upisuje putanju svoje slike", r.greska?.message ?? r.redovi);
+
+  const MOJE = "select slika from public.moje_veze where clan_id = $1";
+  r = await kao("authenticated", S2, MOJE, [S1]);
+  ok(!r.greska && r.redovi[0]?.slika === SL, "moje_veze: povezani dobija putanju slike", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", S3, MOJE, [S1]);
+  ok(!r.greska && r.redovi.length === 1 && r.redovi[0].slika === null, "moje_veze: dok poziv čeka, slika je prazna", r.greska?.message ?? r.redovi);
+  await db.query("insert into blokade (blokirao_id, blokirani_id) values ($1, $2)", [S1, S2]);
+  ok((await vidi(S2)) === 0, "posle blokade drugi član više ne vidi sliku");
+  await db.query("delete from blokade where blokirao_id = $1", [S1]);
+
+  r = await kao("authenticated", S2, "delete from storage.objects where bucket_id = 'slike-clanova' returning name");
+  ok(!r.greska && r.redovi.length === 0, "povezani ne može da obriše tuđu sliku", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", SB, POSTAVI, [null, S1]);
+  ok(!r.greska && r.redovi.length === 1 && r.redovi[0].avatar_url === null, "bibliotekar uklanja sliku sa profila", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", SB, "delete from storage.objects where bucket_id = 'slike-clanova' and name = $1 returning name", [SL]);
+  ok(!r.greska && r.redovi.length === 1, "bibliotekar briše i fajl", r.greska?.message ?? r.redovi);
+  for (const f of SLIKA31) await db.exec(fs.readFileSync(path.join(MIGRACIJE, f), "utf8"));
+  ok((await db.query("select count(*)::int as n from pg_policy where polname like 'slike_clanova_%'")).rows[0].n === 3, "0031 je idempotentna (i dalje tri politike)");
 
   // ───────── uklanjanje knjige sa police ─────────
   faza("Polica: član uklanja samo svoj red (RLS polica_svoja), tuđi i bibliotekarov pokušaj ne brišu ništa, a utisak ostaje");

@@ -81,7 +81,7 @@ export default function PreporuciCitaocu({ knjigaId }) {
                 return (
                   <li key={v.id}>
                     <div className="flex items-center gap-3">
-                      <Avatar id={v.clan_id} nadimak={v.nadimak} />
+                      <Avatar id={v.clan_id} nadimak={v.nadimak} slika={v.slika} />
                       <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{ime}</span>
                       <button type="button" disabled={zauzet === v.id} onClick={() => posalji(v)} className={`${stil.pilulaPuna} flex-none`}>
                         {T.posalji}

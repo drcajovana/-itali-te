@@ -248,6 +248,16 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   blokade (`blokade_svoje`). Veza se ne vraća sama (pri blokadi je obrisana). Blokirani ne saznaje ni za blokadu ni za odblokiranje: nikakav
   signal, nikakva poruka. Ekran Читаоци ne pominje blokadu u toku poziva (isti odgovor za nepostojeću i blokiranu šifru).
 
+## Slika na profilu (migracija 0031)
+
+- **Odluka vlasnice (2026-11-29):** sliku vide samo sam član, povezani čitaoci (prihvaćena veza, bez blokade) i bibliotekari.
+  Ne prikazivati je uz javne utiske ni nepoznatim čitaocima.
+- Bucket `slike-clanova` **nije javan**; prikaz je preko potpisanog linka (`src/lib/slika-clana.js`, `Avatar.jsx`). U
+  `clanovi.avatar_url` je putanja `<id člana>/<ime>.(webp|jpg)`, ne adresa. Postavlja je samo član (okidač
+  `clanovi_slika_zastita_biu`); bibliotekar je samo uklanja, na ekranu „Чланови".
+- Pregledač pre slanja iseca kvadrat 256 px (time otpadaju EXIF podaci). Drugim članovima putanja stiže samo kroz `moje_veze.slika`.
+- Brisanje naloga ne briše fajl: fasciklu u Storage-u obrisati ručno.
+
 ## Nabavka (/bibliotekar/nabavka)
 
 - **Izveštaj je samo agregat.** Čita se isključivo pogled `izvestaj_za_nabavku` (nad `privatno.izvestaj_nabavke()`,

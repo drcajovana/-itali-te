@@ -186,7 +186,7 @@ export default function Citaoci() {
             {primljeni.map((v) => (
               <li key={v.id} className={stil.karta}>
                 <div className="flex items-center gap-3">
-                  <Avatar id={v.clan_id} nadimak={v.nadimak} />
+                  <Avatar id={v.clan_id} nadimak={v.nadimak} slika={v.slika} />
                   <div className="min-w-0 flex-1">
                     {/* nadimak pošiljaoca se vidi samo dok poziv čeka (pogled moje_veze); bez njega „Нови позив" */}
                     <p className="text-[15px] font-semibold leading-tight">{v.nadimak ? T.pozivi.posiljalac.replace("{nadimak}", prikaznoIme(v.nadimak, "")) : T.pozivi.noviPoziv}</p>
@@ -214,7 +214,7 @@ export default function Citaoci() {
             {poslati.map((v) => (
               <li key={v.id} className={stil.karta}>
                 <div className="flex items-center gap-3">
-                  <Avatar id={v.clan_id} nadimak={v.nadimak} />
+                  <Avatar id={v.clan_id} nadimak={v.nadimak} slika={v.slika} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold leading-tight">{v.nadimak ? T.pozivi.poslatKome.replace("{nadimak}", v.nadimak) : T.pozivi.poslatBezImena}</p>
                     <p className="text-xs text-mastilo-2">{kada(v.kreirana)}</p>
@@ -280,7 +280,7 @@ export default function Citaoci() {
           return (
             <li key={v.id}>
               <Link to={`/citaoci/${v.clan_id}`} aria-label={T.povezani.otvori.replace("{nadimak}", ime)} className={`${stil.karta} flex min-h-14 items-center gap-3 py-3`}>
-                <Avatar id={v.clan_id} nadimak={v.nadimak} />
+                <Avatar id={v.clan_id} nadimak={v.nadimak} slika={v.slika} />
                 <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{ime}</span>
               </Link>
             </li>

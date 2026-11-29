@@ -12,7 +12,7 @@ export const NAJVISE_CLANOVA = 50;
 // Članovi po imenu ili broju karte; najviše 50 (jedan više se traži samo da se zna da ima još).
 // Ime je upisano ćirilicom ili latinicom, pa se traži u oba pisma (pismo.js); broj karte su cifre.
 export async function ucitajClanove(upit) {
-  let q = supabase.from("clanovi").select("id, broj_kartice, ime, nadimak, uloga, aktivan").order("ime").limit(NAJVISE_CLANOVA + 1);
+  let q = supabase.from("clanovi").select("id, broj_kartice, ime, nadimak, uloga, aktivan, avatar_url").order("ime").limit(NAJVISE_CLANOVA + 1);
   const cist = upitZaPretragu(upit);
   if (cist) q = q.or([...oblikeUpita(cist).map((o) => `ime.ilike.%${o}%`), `broj_kartice.ilike.%${cist}%`].join(","));
   const { data, error } = await q;

@@ -22,6 +22,8 @@ Svaka tvrdnja u tekstu mora da odgovara onome što aplikacija stvarno radi. Ako 
 | Brisanjem naloga brišu se polica, utisci, veze, preporuke | Strani ključevi `on delete cascade` na `clanovi`. **Prijave koje je član podneo takođe nestaju; prijave NA člana ostaju** (nema stranog ključa na stavku) |
 | „Podaci se čuvaju dok ste član" | **Odluka biblioteke** o roku čuvanja; aplikacija ništa ne briše sama |
 | Kome se obratiti | „Bibliotekari na pultu": bez izmišljenog telefona ili mejla. Ako biblioteka ima mejl/telefon za zaštitu podataka, dodati u poslednji odeljak |
+| Slika na profilu nije obavezna; vide je sam član, povezani čitaoci i bibliotekari; bibliotekar može da je ukloni | 0031 (bucket `slike-clanova` nije javan), `/bibliotekar/clanovi` |
+| Brisanjem naloga briše se i slika | **Brisanje fajla je ručno**: kad se nalog briše, u Supabase Storage-u obrisati i fasciklu `slike-clanova/<id člana>` (strani ključevi ne brišu fajlove) |
 | „О апликацији": autor je Jovana Drča, diplomirani bibliotekar | Podatak koji je dala sama autorka (2026-11-29) |
 
 ## Šta aplikacija NE radi, a pravila bi mogla da obećaju

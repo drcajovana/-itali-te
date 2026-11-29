@@ -160,7 +160,7 @@ function Profil({ id }) {
     <>
       {nazad}
       <div className="mt-2 flex items-center gap-3">
-        <Avatar id={id} nadimak={veza.nadimak} velika />
+        <Avatar id={id} nadimak={veza.nadimak} slika={veza.slika} velika />
         <h1 className={`${stil.naslov} min-w-0 break-words`}>{nadimak}</h1>
       </div>
 
