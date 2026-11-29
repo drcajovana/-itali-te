@@ -22,6 +22,7 @@ Svaka tvrdnja u tekstu mora da odgovara onome što aplikacija stvarno radi. Ako 
 | Brisanjem naloga brišu se polica, utisci, veze, preporuke | Strani ključevi `on delete cascade` na `clanovi`. **Prijave koje je član podneo takođe nestaju; prijave NA člana ostaju** (nema stranog ključa na stavku) |
 | „Podaci se čuvaju dok ste član" | **Odluka biblioteke** o roku čuvanja; aplikacija ništa ne briše sama |
 | Kome se obratiti | „Bibliotekari na pultu": bez izmišljenog telefona ili mejla. Ako biblioteka ima mejl/telefon za zaštitu podataka, dodati u poslednji odeljak |
+| „О апликацији": autor je Jovana Drča, diplomirani bibliotekar | Podatak koji je dala sama autorka (2026-11-29) |
 
 ## Šta aplikacija NE radi, a pravila bi mogla da obećaju
 
