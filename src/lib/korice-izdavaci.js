@@ -127,6 +127,21 @@ export const IZDAVACI = {
     uzorakAdrese: /^https:\/\/pravoslavnarec\.com\/proizvod\/([^/?#]+)\/$/,
     napomena: "robots.txt zabranjuje samo /wp-admin/, wc-logs i ?add-to-cart=; sitemap proizvoda ima samo 54 adrese /proizvod/<naslov>/, pa je pokrivenost mala; ISBN i slika (og:image) su na stranici",
   },
+  // Uključena po potvrdi vlasnice 2026-11-29.
+  geopoetika: {
+    naziv: "Geopoetika",
+    prepoznaj: ["geopoetika"],
+    domen: "geopoetika.com",
+    robots: "https://geopoetika.com/robots.txt",
+    podrzan: true,
+    strategija: "sitemap",
+    sitemap: "https://geopoetika.com/sitemap.xml",
+    // knjige su /o-knjizi/<broj>/<naslov>; isti sitemap ima i članke i autore, oni ne ulaze
+    uzorakAdrese: /^https:\/\/geopoetika\.com\/o-knjizi\/\d+\/([^/?#]+)$/,
+    // slike su na drugom domenu; dozvoljen je SAMO u ovoj skripti, ne u opštoj beloj listi
+    slikeDomeni: ["geopoetika.mpanel.app"],
+    napomena: "robots.txt ne zabranjuje ništa; sitemap ima oko 700 adresa knjiga; ISBN i slika (og:image, geopoetika.mpanel.app) su na stranici",
+  },
   portalibris: {
     naziv: "PortaLibris",
     prepoznaj: ["portalibris"],

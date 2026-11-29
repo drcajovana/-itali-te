@@ -28,8 +28,9 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#f4efe5",
-        theme_color: "#f4efe5", // boja zaglavlja aplikacije (pozadina), da traka statusa ne seče ekran
+        // Ekran učitavanja na telefonu: ceo bordo, kao pozadina ikone, da se ne mešaju bež i bordo.
+        background_color: "#4d0000",
+        theme_color: "#4d0000", // traka statusa na ekranu učitavanja; u samoj aplikaciji važi bež iz index.html
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
           { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

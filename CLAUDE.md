@@ -157,6 +157,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   **Režim `--izdavac=sve`** (sve knjige iz fonda bez korice sa ISBN-om: sajt izdavača, pa `--delfi`, pa Open Library ISBN-13 pa ISBN-10, najviše 1 zahtev na 3.5 s, samo image/jpeg veći od 1 KB):
   vidi `docs/korice-izdavaci.md`. Novi izdavač se uključuje tek po vlasničinoj potvrdi, posle provere robots.txt-a i pretrage po ISBN-u.
   **Prometej i Data Status uključeni su po potvrdi vlasnice (2026-11-24)**, njihovi domeni su dodati u belu listu (migracija 0028). Crawl-delay iz robots.txt-a važi samo za sajt koji ga traži (Data Status: 10 s).
+  **Geopoetika je uključena po potvrdi vlasnice (2026-11-29)**; domen slika `geopoetika.mpanel.app` je dozvoljen samo kroz `slikeDomeni` u skripti.
 - **Ne dodavati domene izdavača** u listu za korice. `knjige.korice_url`: samo https, do 500
   znakova, samo domeni sa liste (`DOZVOLJENI_DOMENI_KORICA` u `api/_lib/bela-lista.js` I
   `privatno.domeni_korica`; `npm run test:db` pada ako se razilaze). U praksi se koriste samo
@@ -400,7 +401,7 @@ Service Worker **nikad ne presreće POST zahteve**.
   veza, instalacija. Nova verzija se primenjuje **tek na dodir „Освежи"** (traka `TrakeLjuske`), nikad tiho usred rada.
 - Traka „Нема везе са интернетом" prati `navigator.onLine` (približno); greške učitavanja i dalje imaju poruke na ekranima.
 - Instalacija: `KarticaInstalacije` na Profilu (dugme preko `beforeinstallprompt`; iPhone: uputstvo „Подели → Додај на почетни екран").
-- `theme_color` i `background_color` su boja aplikacije (`#f4efe5`), jer je zaglavlje bež.
+- `theme_color` i `background_color` u manifestu su bordo ikone (`#4d0000`), da ekran učitavanja bude ceo bordo (2026-11-29). `<meta name="theme-color">` u `index.html` ostaje bež (`#f4efe5`), jer je zaglavlje bež.
 - **Znak aplikacije** je lepeza od pet knjiga (bordo i zlatna), bez slova: `public/znak.svg` (zaglavlje i ekran za prijavu) i PNG ikone (favicon, apple-touch-icon, `icons/`).
   Sve pravi `node scripts/napravi-ikone.mjs` (bez novih paketa); znak se menja samo tamo (geometrija, boje), pa se pokrene ponovo. **Logo biblioteke** (`public/logo.png`,
   ДНБ 1846) ostaje na ekranu za prijavu (uz naziv ustanove) i na članskoj karti za štampu; ne koristi se kao ikona aplikacije.
