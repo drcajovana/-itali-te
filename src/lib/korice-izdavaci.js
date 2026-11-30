@@ -163,6 +163,42 @@ IZDAVACI.delfi = {
   napomena: "nema robots.txt-a (404) ni sitemap-a; pretraga po naslovu (interni JSON, isti poziv kao njihova pretraga), poklapanje samo po ISBN-u",
 };
 
+// Korisna knjiga (korisnaknjiga.com) je knjižara, ne izdavač: uključena po potvrdi vlasnice 2026-11-28, posle izdavača i Delfija, samo za knjige
+// iz FONDA bez korice. robots.txt zabranjuje samo /admin/ i /*partner*, pretraga po ISBN-u je obična adresa; uslovi korišćenja nisu nađeni.
+// Domen NIJE na beloj listi aplikacije (bela-lista.js): stranice i slike čita samo skripta (straniceDomeni, slikeDomeni), slika ide u naš Storage.
+IZDAVACI.korisna = {
+  naziv: "Korisna knjiga",
+  prepoznaj: [],
+  sviIzdavaci: true,
+  domen: "korisnaknjiga.com",
+  robots: "https://www.korisnaknjiga.com/robots.txt",
+  podrzan: true,
+  strategija: "korisna",
+  pretraga: (isbn) => `https://www.korisnaknjiga.com/pretraga-proizvoda?s=${isbn}`,
+  straniceDomeni: ["korisnaknjiga.com"],
+  slikeDomeni: ["korisnaknjiga.com"],
+  napomena: "robots.txt zabranjuje samo /admin/ i /*partner*; pretraga po ISBN-u (/pretraga-proizvoda?s=<isbn>), pa stranica knjige; prihvata se samo isti ISBN",
+};
+
+// Adrese stranica knjiga iz rezultata pretrage: linkovi „<naslov>-naslov-<broj>" na istom sajtu (stranica bez rezultata ih nema), najviše dve.
+export function adreseIzPretrageKorisna(html) {
+  const adrese = [...String(html ?? "").matchAll(/href="(?:https:\/\/www\.korisnaknjiga\.com\/|\/)?([a-z0-9-]+-naslov-\d+)"/g)].map((m) => `https://www.korisnaknjiga.com/${m[1]}`);
+  return [...new Set(adrese)].slice(0, 2);
+}
+
+// Sa stranice knjige čitaju se samo ISBN (red „ISBN:" u podacima o knjizi) i slika (og:image sa njihove putanje /photo/books…; sve drugo,
+// npr. logo ili zamenska slika, ne uzima se). Opis se ne čita.
+export function podaciKorisna(html) {
+  const t = String(html ?? "");
+  const isbnovi = [...new Set([...t.matchAll(/<p title="ISBN">\s*<span>ISBN:<\/span>([^<]{0,30})<\/p>/g)].map((m) => uIsbn13(m[1].trim())).filter(Boolean))];
+  const og = /<meta property="og:image" content="([^"]+)"/.exec(t)?.[1] ?? "";
+  const korica = /^https:\/\/www\.korisnaknjiga\.com\/photo\/books\d+\/p\d+c\d+\.(?:jpe?g|png|webp)(?:\?v=\d+)?$/i.test(og) ? og : null;
+  return { isbnovi, korica };
+}
+
+// Samo isti ISBN (naslov se ne računa), i to kad stranica navodi tačno jedan: dva različita znače da ne znamo čija je slika.
+export const istiIsbnKorisna = (knjiga, podaci) => Boolean(knjiga?.isbn) && podaci.isbnovi.length === 1 && podaci.isbnovi[0] === knjiga.isbn;
+
 export const nazivIzdavaca = (k) => IZDAVACI[k]?.naziv ?? k;
 
 // Da li se izdavač iz baze ("Laguna", "LAGUNA d.o.o.", ćirilicom) odnosi na izabranog izdavača skripte.

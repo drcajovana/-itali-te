@@ -7,8 +7,8 @@
 // primeraka iz polja 998c). Dalje: npm run admin:uvezi-fond -- --fajl=uvoz/fond-2023.csv (probno), pa --upisi.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { inflateRawSync } from "node:zlib";
 import { csvIzKnjiga, knjigeIzCobissa, redoviIzXlsx } from "./cobiss-izvoz.mjs";
+import { raspakujZip } from "./xlsx-zip.mjs";
 
 const ulaz = process.argv.slice(2).find((a) => !a.startsWith("--"));
 const izlaz = process.argv.find((a) => a.startsWith("--izlaz="))?.slice(8);
@@ -25,37 +25,7 @@ if (existsSync(izlaz) && !process.argv.includes("--prepisi")) {
   process.exit(2);
 }
 
-// Zip: središnji direktorijum na kraju fajla, pa lokalno zaglavlje svakog fajla (deflate ili stored).
-function raspakuj(zip) {
-  let eocd = -1;
-  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 70000); i--) {
-    if (zip.readUInt32LE(i) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) throw new Error("fajl nije xlsx (zip bez središnjeg direktorijuma)");
-  const broj = zip.readUInt16LE(eocd + 10);
-  let p = zip.readUInt32LE(eocd + 16);
-  const fajlovi = new Map();
-  for (let n = 0; n < broj; n++) {
-    if (zip.readUInt32LE(p) !== 0x02014b50) throw new Error("oštećen zip");
-    const metod = zip.readUInt16LE(p + 10);
-    const velicina = zip.readUInt32LE(p + 20);
-    const lokalno = zip.readUInt32LE(p + 42);
-    const imeDuzina = zip.readUInt16LE(p + 28);
-    const extra = zip.readUInt16LE(p + 30);
-    const komentar = zip.readUInt16LE(p + 32);
-    const ime = zip.toString("utf8", p + 46, p + 46 + imeDuzina);
-    const pocetak = lokalno + 30 + zip.readUInt16LE(lokalno + 26) + zip.readUInt16LE(lokalno + 28);
-    const sirovo = zip.subarray(pocetak, pocetak + velicina);
-    fajlovi.set(ime, () => (metod === 8 ? inflateRawSync(sirovo) : metod === 0 ? sirovo : (() => { throw new Error(`nepoznata kompresija ${metod}`); })()).toString("utf8"));
-    p += 46 + imeDuzina + extra + komentar;
-  }
-  return fajlovi;
-}
-
-const f = raspakuj(readFileSync(ulaz));
+const f = raspakujZip(readFileSync(ulaz));
 const list = f.get("xl/worksheets/sheet1.xml");
 if (!list) throw new Error("u xlsx-u nema prvog lista (xl/worksheets/sheet1.xml)");
 const redovi = redoviIzXlsx(f.get("xl/sharedStrings.xml")?.() ?? "", list());

@@ -153,7 +153,9 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   se uključuje tek kad se proveri (`IZDAVACI` u `src/lib/korice-izdavaci.js`, `docs/korice-izdavaci.md`). Domen izvora slike mora da bude na beloj listi ili u `slikeDomeni` tog izdavača (za Lagunu `laguna.oozmi-cdn.com`, dozvoljen samo u skripti, ne u opštoj listi).
   **Delfi knjižare (odluka vlasnice, 2026-11-20): dozvoljeni su probni režim i, posle provere uzorka, upis** za knjige iz fonda koje izdavači nisu pokrili (`--izdavac=delfi`). Delfi je knjižara
   bez robots.txt-a i sitemap-a; koristi se njihova pretraga po naslovu (isti GET poziv kao njihova stranica), a prihvata se samo proizvod sa istim ISBN-om. Ista pravila: 1 zahtev u
-  sekundi, 429 i 403 prekidaju, keš na disku, slika u naš Storage, bez opisa. Ovo ne važi za druge knjižare.
+  sekundi, 429 i 403 prekidaju, keš na disku, slika u naš Storage, bez opisa.
+  **Korisna knjiga (potvrda vlasnice, 2026-11-28)** je druga knjižara koja je dozvoljena, samo u ovoj skripti (`--korisna` u režimu „sve", ili `--izdavac=korisna`): pretraga po ISBN-u, prihvata
+  se samo isti ISBN, ista pravila kao gore; njen domen NIJE na beloj listi aplikacije. Za druge knjižare ovo ne važi bez nove potvrde.
   **Režim `--izdavac=sve`** (sve knjige iz fonda bez korice sa ISBN-om: sajt izdavača, pa `--delfi`, pa Open Library ISBN-13 pa ISBN-10, najviše 1 zahtev na 3.5 s, samo image/jpeg veći od 1 KB):
   vidi `docs/korice-izdavaci.md`. Novi izdavač se uključuje tek po vlasničinoj potvrdi, posle provere robots.txt-a i pretrage po ISBN-u.
   **Prometej i Data Status uključeni su po potvrdi vlasnice (2026-11-24)**, njihovi domeni su dodati u belu listu (migracija 0028). Crawl-delay iz robots.txt-a važi samo za sajt koji ga traži (Data Status: 10 s).
@@ -289,6 +291,10 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - **Izdavač** (0025): ključ je `privatno.norm_tekst(btrim(izdavac))`, a prikaz je najčešći zapis u grupi (nad svim matičnim knjigama). Spisak izdavača prati pretragu,
   izvor i odluku, ne i izabranog izdavača. Pretraga, izvor i odluka su na JEDNOM mestu (`privatno.pregled_knjige_filter`); spisak i lista ga dele, pa se ne razilaze.
   `p_izdavac` je ključ, a `__bez__` znači bez izdavača. Filteri ekrana žive u adresi (`?q=&izvor=&odluka=&izdavac=&redosled=`).
+
+**Uvoz police iz dnevnika pozajmica** (`scripts/uvezi-policu.mjs`, `docs/uvoz-police.md`; odluka vlasnice 2026-11-30): administratorska skripta
+upisuje „Pročitano" samo na policu člana čiji je broj kartice u dnevniku i samo na njegov zahtev; postojeće redove ne menja. Nije osnova za ekran
+kojim bi bibliotekar pisao u tuđu policu.
 
 ## Utisak sa pulta (/bibliotekar/utisak)
 

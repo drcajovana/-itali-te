@@ -35,6 +35,17 @@ npm run admin:obogati-korice -- --izdavac=laguna --open-library  # za knjige koj
 | PortaLibris (portalibris.rs) | isti kao gore | **sitemap** `product-sitemap.xml` (oko 980 adresa `/<naslov>-<autor>/`, pa se knjiga nalazi proširenim pogađanjem, uz obavezan ISBN), na stranici ISBN i korica (`og:image`) | **uključen** (2026-11-24, migracija 0029); probni uzorak: 2 od 5 |
 | Delfi knjižare (delfi.rs) | nema robots.txt-a (404); uslovi korišćenja (/uslovi_koriscenja) su uslovi kupovine i privatnosti, bez odredbe o automatskom pristupu ili kopiranju slika | sajt je JavaScript aplikacija (svaka adresa vraća praznu ljusku), nema sitemap-a; **pretraga po naslovu** je GET `/api/pc-frontend-api/search/advance-search/<naslov>?limit=20&skip=0` (isti poziv koji šalje njihova stranica), pretraga po ISBN-u ne radi (0 rezultata), a ćirilicu ne razume | **probni režim** (odluka vlasnice, 2026-11-20); knjižara, ne izdavač: obrađuje sve knjige iz fonda bez korice |
 
+## Korisna knjiga (knjižara, od 2026-11-28, po potvrdi vlasnice)
+`npm run admin:obogati-korice -- --izdavac=korisna --uzorak=20` (probno), a u režimu „sve" se uključuje sa `--korisna` (posle sajta izdavača i Delfija, pre Open Library).
+
+- **robots.txt** (korisnaknjiga.com) zabranjuje samo `/admin/` i `/*partner*`. Uslovi korišćenja nisu nađeni (na sajtu je samo politika privatnosti), što nije isto što i izričita dozvola.
+- **Pretraga po ISBN-u** `/pretraga-proizvoda?s=<isbn>`, pa stranica `/<naslov>-naslov-<broj>` (najviše dve). Čitaju se samo red „ISBN:" i `og:image` sa `/photo/books…`; opis se ne čita.
+- **Prihvata se samo isti ISBN**, i to kad stranica navodi tačno jedan. Knjiga bez ISBN-a se ne obrađuje.
+- **Domen nije na beloj listi aplikacije** (nema migracije): stranice i slike čita samo skripta (`straniceDomeni`, `slikeDomeni`), slika ide u naš Storage.
+- Provera pre uvođenja (2026-11-28): 6 od 20 nasumičnih knjiga bez korice nađeno po ISBN-u; po izdavaču Čarobna knjiga 5 od 8, Srpska književna zadruga i Službeni glasnik po 2 od 8, Bookland i Evro Book 0 od 8. Slike su manje (oko 200 × 290).
+
+Proverene i **nisu uključene** istog dana: knjizara.com i makart.rs (uslovi zabranjuju kopiranje sadržaja), evrobook.rs i bookland.rs (0 od 8 po ISBN-u). dereta.rs i darkwood.co.rs u robots.txt zabranjuju Claude-ov bot, pa njihove stranice nisu pregledane.
+
 ## Pauza po sajtu
 Opšte pravilo je najviše jedan zahtev u sekundi ka bilo kom sajtu. Crawl-delay iz robots.txt-a nekog sajta (Data Status: 10 s) važi **samo za taj sajt**: u režimu „sve" se
 zahtevi ka Data Statusu razmiču na 10 s, a ostali sajtovi se ne usporavaju. Izdavač može da ima više sitemap-ova (`sitemapi`, kod Prometeja dva), a izdavač bez sitemap-a

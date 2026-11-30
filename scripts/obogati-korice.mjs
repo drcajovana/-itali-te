@@ -6,9 +6,11 @@
 //   --open-library                                                      za knjige koje izdavač ne daje: Open Library po ISBN-u (13, pa 10)
 //   --ponovo                                                            ignoriše zapamćeno stanje (keš odgovora ostaje)
 //
+//   --korisna (uz „sve")                                                posle Delfija i knjižara Korisna knjiga (pretraga po ISBN-u, samo isti ISBN)
+//
 //   npm run admin:obogati-korice -- --izdavac=sve --limit=30            SVE knjige iz fonda bez korice sa ISBN-om, svaka svojim redom izvora:
 //                                                                       1) sajt njenog izdavača (ako je izdavač uključen), 2) [--delfi] Delfi knjižare,
-//                                                                       3) Open Library (ISBN-13, pa ISBN-10; isključuje se sa --bez-open-library)
+//                                                                       [--korisna] Korisna knjiga, 3) Open Library (ISBN-13, pa ISBN-10; isključuje se sa --bez-open-library)
 //
 // Pravila (vidi docs/korice-izdavaci.md i CLAUDE.md): jedan zahtev u sekundi (Open Library: jedan na 3.5 s), robots.txt se poštuje, jasan User-Agent,
 // prekid na 429 i 403, svaki odgovor se kešira na disku (uvoz/kes-korice/), nastavlja se gde je stalo (uvoz/korice-<izdavac>.json; za „sve":
@@ -22,14 +24,14 @@ import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { izvuciIzLinka } from "../api/_lib/parser-knjige.js";
 import { ApiGreska } from "../api/_lib/greska.js";
-import { DOZVOLJENI_DOMENI_KORICA, koricaJeDozvoljena } from "../api/_lib/bela-lista.js";
+import { DOZVOLJENI_DOMENI, DOZVOLJENI_DOMENI_KORICA, koricaJeDozvoljena } from "../api/_lib/bela-lista.js";
 import { jeDozvoljeno, ucitajRobots } from "../api/_lib/robots.js";
 import { tipSlike } from "../api/_lib/slika.js";
 import { preuzmi } from "../api/_lib/bezbedan-fetch.js";
 import { BUCKET_KORICE, putanjaKorice } from "../src/lib/korica-slika.js";
 import {
   DELFI_NAJVISE_STRANICA, DELFI_PO_STRANI, IZDAVACI, KORISNICKI_AGENT, OL_PAUZA_MS, PAUZA_MS, VERZIJA_PRAVILA, adreseIzRezultata, adreseIzSitemapa, adreseOpenLibrary, adreseSitemapa, adreseZaKnjigu, alternativneKorice, imeIzdavacaZaIzvestaj, indeksSitemapa, izdavacKljuc, izdavacOdgovara, jeKonacno, jePrekid, prosireneAdrese,
-  adreseSlikaDelfi, izaberiProizvodDelfi, slikaDomenIzdavaca, slikaJeUpotrebljiva, statusIzGreske, stranicaOdgovara, upitZaDelfi,
+  adreseIzPretrageKorisna, istiIsbnKorisna, podaciKorisna, adreseSlikaDelfi, izaberiProizvodDelfi, slikaDomenIzdavaca, slikaJeUpotrebljiva, statusIzGreske, stranicaOdgovara, upitZaDelfi,
 } from "../src/lib/korice-izdavaci.js";
 
 const URL_ = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
@@ -50,6 +52,10 @@ const SVE = IZDAVAC === "sve"; // sve knjige bez korice, svaka kod svog izdavač
 const UPISI = Boolean(arg("upisi"));
 const OPEN_LIBRARY = Boolean(arg("open-library")) || (SVE && !arg("bez-open-library"));
 const DELFI = SVE && Boolean(arg("delfi"));
+const KORISNA = SVE && Boolean(arg("korisna"));
+// Stranice se čitaju sa opšte bele liste i sa domena koje je vlasnica dozvolila samo ovoj skripti (Korisna knjiga). Važi i za njihov robots.txt:
+// bez ovoga bi i on bio odbijen, pa bi se smatralo da ništa nije zabranjeno.
+const DOMENI_STRANICA = [...DOZVOLJENI_DOMENI, ...IZDAVACI.korisna.straniceDomeni];
 const PONOVO = Boolean(arg("ponovo"));
 const UZORAK = vrednost("uzorak") ?? vrednost("limit") ? Math.max(1, Number(vrednost("uzorak") ?? vrednost("limit"))) : null;
 const PRIMERA = 10;
@@ -76,7 +82,7 @@ const stanje = !PONOVO && existsSync(FAJL_STANJA) ? JSON.parse(readFileSync(FAJL
 const sacuvajStanje = () => writeFileSync(FAJL_STANJA, JSON.stringify(stanje, null, 1));
 // Izvori kojima je knjiga probana: izdavači sa podrškom, pa Delfi (--delfi), pa Open Library. „nije nađeno" je konačno samo za verziju pravila kojom je dobijeno
 // i (u režimu „sve") samo ako je probano sa ISTIM izvorima: posle uključivanja novog izdavača ili Delfija knjige se probaju ponovo (odgovori su u kešu, pa to ne troši mrežu).
-const IZVORI = SVE ? [...Object.keys(IZDAVACI).filter((k) => IZDAVACI[k].podrzan && !IZDAVACI[k].sviIzdavaci), DELFI ? "delfi" : null, OPEN_LIBRARY ? "open-library" : null].filter(Boolean).join("+") : "";
+const IZVORI = SVE ? [...Object.keys(IZDAVACI).filter((k) => IZDAVACI[k].podrzan && !IZDAVACI[k].sviIzdavaci), DELFI ? "delfi" : null, KORISNA ? "korisna" : null, OPEN_LIBRARY ? "open-library" : null].filter(Boolean).join("+") : "";
 const konacno = (z) => jeKonacno(z) && (!SVE || z.stanje === "upisano" || z.izvori === IZVORI);
 
 // ───────────── mreža: keš na disku, pauza, robots, prekid ─────────────
@@ -121,7 +127,7 @@ async function preuzmiPoliticno(ulaz, opcije = {}) {
 
   try {
     // stranice: podrazumevana bela lista za čitanje; slike: lista domena za korice (ili Open Library), vidi preuzmiSliku
-    const o = await preuzmi(url.href, { ...opcije, korisnickiAgent: KORISNICKI_AGENT });
+    const o = await preuzmi(url.href, { lista: DOMENI_STRANICA, ...opcije, korisnickiAgent: KORISNICKI_AGENT });
     const zapis = JSON.stringify({ url: o.url.href, tip: o.tip, telo: opcije.sirovo ? o.telo.toString("base64") : o.telo });
     writeFileSync(kes, zapis);
     // preusmerenje (npr. pretraga po ISBN-u koja vodi pravo na stranicu knjige): ta stranica je već preuzeta, pa je drugi zahtev suvišan
@@ -217,6 +223,38 @@ async function obradiDelfi(k, CFG) {
   return { stanje: "nadjeno", stranica: oznaka, po: izbor.po, korica: koricaUrl, tip: slika.tip, bajtova: slika.telo.length, telo: slika.telo };
 }
 
+// Korisna knjiga: pretraga po ISBN-u, pa stranica knjige (najviše dve). Prihvata se samo isti ISBN.
+async function obradiKorisna(k, CFG) {
+  if (!k.isbn) return { stanje: "nije_nadjeno", razlog: "nema ISBN za pretragu" };
+  let adrese;
+  try {
+    adrese = adreseIzPretrageKorisna((await preuzmiPoliticno(CFG.pretraga(k.isbn))).telo);
+  } catch (e) {
+    if (e instanceof Prekid) throw e;
+    return { stanje: "greska", razlog: `pretraga ne odgovara (${String(e?.message ?? e).slice(0, 80)})` };
+  }
+  let razlogNeodgovara = null;
+  for (const adresa of adrese) {
+    let podaci;
+    try {
+      podaci = podaciKorisna((await preuzmiPoliticno(adresa)).telo);
+    } catch (e) {
+      if (e instanceof Prekid) throw e;
+      continue; // stranica se ne čita: sledeći rezultat
+    }
+    if (!istiIsbnKorisna(k, podaci)) {
+      razlogNeodgovara = `${adresa}: ISBN na stranici nije isti`;
+      continue;
+    }
+    if (!podaci.korica) return { stanje: "bez_korice", stranica: adresa, po: "isbn" };
+    const slika = await preuzmiSliku(podaci.korica, false, CFG);
+    if (!slika.ok) return { stanje: "slika_neupotrebljiva", stranica: adresa, po: "isbn", korica: podaci.korica, razlog: slika.razlog };
+    return { stanje: "nadjeno", stranica: adresa, po: "isbn", korica: podaci.korica, tip: slika.tip, bajtova: slika.telo.length, telo: slika.telo };
+  }
+  if (razlogNeodgovara) return { stanje: "ne_odgovara", razlog: razlogNeodgovara };
+  return { stanje: "nije_nadjeno", razlog: "pretraga po ISBN-u nema rezultat" };
+}
+
 // Open Library po ISBN-u: prvo ISBN-13, pa ISBN-10 (tek kad prvi nema koricu). Prihvata se samo odgovor 200 sa image/jpeg većim od 1 KB.
 async function obradiOpenLibrary(k) {
   const adrese = adreseOpenLibrary(k.isbn);
@@ -233,6 +271,7 @@ async function obradiOpenLibrary(k) {
 // Kod jednog izdavača. bezOpenLibrary: u režimu „sve" Open Library se probava posle svih izvora, ne ovde.
 async function obradi(k, CFG, indeks, { bezOpenLibrary = false } = {}) {
   if (CFG.strategija === "delfi") return obradiDelfi(k, CFG);
+  if (CFG.strategija === "korisna") return obradiKorisna(k, CFG);
   const poPretrazi = CFG.strategija === "pretraga";
   const tacne = poPretrazi ? await adreseIzPretrage(k, CFG) : adreseZaKnjigu(k.naslov, indeks);
   // prošireno pogađanje (serije, deo prvi/drugi, ćirilica/latinica) samo za sitemap, i samo ako ceo naslov nije dao prihvaćenu stranicu; traži ISBN
@@ -298,7 +337,7 @@ async function preuzmiSliku(adresa, openLibrary = false, CFG = null) {
   }
 }
 
-// ───────────── režim „sve": izdavač po izdavač, pa Delfi (--delfi), pa Open Library ─────────────
+// ───────────── režim „sve": izdavač po izdavač, pa Delfi (--delfi), pa Korisna knjiga (--korisna), pa Open Library ─────────────
 // Robots.txt i sitemap izdavača se pripremaju jednom, kad prva knjiga tog izdavača dođe na red (sve ostalo je iz keša).
 const spremni = new Map();
 async function pripremi(kljuc) {
@@ -333,6 +372,11 @@ async function obradiSve(k) {
     if (o.stanje === "nadjeno") return { ...o, izvor: "delfi", grupa, podrzan: Boolean(CFG?.podrzan) };
     razlozi.push(`Delfi: ${o.razlog ?? o.stanje}`);
   }
+  if (KORISNA) {
+    const o = await obradiKorisna(k, IZDAVACI.korisna);
+    if (o.stanje === "nadjeno") return { ...o, izvor: "korisna", grupa, podrzan: Boolean(CFG?.podrzan) };
+    razlozi.push(`Korisna knjiga: ${o.razlog ?? o.stanje}`);
+  }
   if (OPEN_LIBRARY) {
     const o = await obradiOpenLibrary(k);
     if (o.stanje === "nadjeno") return { ...o, grupa, podrzan: Boolean(CFG?.podrzan) };
@@ -359,7 +403,7 @@ async function upisi(k, r) {
 
 async function main() {
   console.log(`Korice — ${SVE ? "sve knjige iz fonda bez korice (sa ISBN-om)" : `izdavač: ${GLAVNI.naziv}`} | projekat: ${new URL(URL_).host}`);
-  console.log(`Režim: ${UPISI ? "UPISUJE SE (--upisi)" : "PROBNO (ništa se ne upisuje u bazu ni u Storage)"}${OPEN_LIBRARY ? " | Open Library uključen" : ""}${DELFI ? " | Delfi uključen" : ""}`);
+  console.log(`Režim: ${UPISI ? "UPISUJE SE (--upisi)" : "PROBNO (ništa se ne upisuje u bazu ni u Storage)"}${OPEN_LIBRARY ? " | Open Library uključen" : ""}${DELFI ? " | Delfi uključen" : ""}${KORISNA ? " | Korisna knjiga uključena" : ""}`);
   console.log(`User-Agent: ${KORISNICKI_AGENT} | najviše 1 zahtev u sekundi (Open Library: 1 na ${OL_PAUZA_MS / 1000} s) | keš: ${KES_DIR}`);
 
   const kandidati = await ucitajKandidate();
@@ -377,7 +421,9 @@ async function main() {
     const r = await ucitajRobots(new URL(GLAVNI.robots), { preuzmiFn: preuzmiPoliticno });
     mreza.robots.set(new URL(GLAVNI.robots).hostname, r);
     console.log(`robots.txt: ${r.procitan ? "pročitan" : "nije pročitan (nastavlja se uz pauzu)"}${r.pauzaSekundi ? `, Crawl-delay ${r.pauzaSekundi} s` : ""}`);
-    if (GLAVNI.strategija === "delfi") {
+    if (GLAVNI.strategija === "korisna") {
+      console.log("Strategija: pretraga po ISBN-u kod Korisne knjige, pa stranica knjige; prihvata se samo isti ISBN");
+    } else if (GLAVNI.strategija === "delfi") {
       console.log("Strategija: pretraga naslova kod Delfija (1 do 2 zahteva po knjizi), prihvata se samo isti ISBN");
     } else if (GLAVNI.strategija === "pretraga") {
       console.log("Strategija: pretraga po ISBN-u (jedan zahtev), pa stranica knjige");
@@ -386,7 +432,7 @@ async function main() {
       console.log(`Sitemap: ${indeks.size} adresa knjiga`);
     }
   } else {
-    console.log("Redosled izvora po knjizi: sajt izdavača (ako je uključen)" + (DELFI ? ", Delfi" : "") + (OPEN_LIBRARY ? ", Open Library (ISBN-13, pa ISBN-10)" : ""));
+    console.log("Redosled izvora po knjizi: sajt izdavača (ako je uključen)" + (DELFI ? ", Delfi" : "") + (KORISNA ? ", Korisna knjiga" : "") + (OPEN_LIBRARY ? ", Open Library (ISBN-13, pa ISBN-10)" : ""));
   }
 
   const ishodi = [];
@@ -432,21 +478,22 @@ async function main() {
     console.log("\n── Po izvoru korice");
     console.log(`   sajt izdavača:  ${poIzvoru("izdavac")}`);
     if (DELFI) console.log(`   Delfi knjižare: ${poIzvoru("delfi")}`);
+    if (KORISNA) console.log(`   Korisna knjiga: ${poIzvoru("korisna")}`);
     console.log(`   Open Library:   ${poIzvoru("open-library")}${OPEN_LIBRARY ? "" : " (isključen)"}`);
     console.log(`   nije nađeno:    ${po("nije_nadjeno").length}${po("greska").length ? ` (+ ${po("greska").length} grešaka)` : ""}`);
 
     const grupe = new Map();
     for (const { k, o } of ishodi) {
       const g = o.grupa ?? imeIzdavacaZaIzvestaj(k.izdavac);
-      const z = grupe.get(g) ?? { n: 0, sajt: 0, delfi: 0, ol: 0, nije: 0, podrzan: o.podrzan === true };
+      const z = grupe.get(g) ?? { n: 0, sajt: 0, delfi: 0, korisna: 0, ol: 0, nije: 0, podrzan: o.podrzan === true };
       z.n++;
-      if (o.stanje === "nadjeno") z[o.izvor === "izdavac" ? "sajt" : o.izvor === "delfi" ? "delfi" : "ol"]++;
+      if (o.stanje === "nadjeno") z[o.izvor === "izdavac" ? "sajt" : o.izvor === "delfi" || o.izvor === "korisna" ? o.izvor : "ol"]++;
       else z.nije++;
       grupe.set(g, z);
     }
     const redom = [...grupe].sort((a, b) => b[1].n - a[1].n);
-    console.log("\n── Po izdavaču (obrađeno | sajt izdavača | Delfi | Open Library | nije nađeno)");
-    for (const [g, z] of redom.slice(0, 25)) console.log(`   ${skrati(g, 38).padEnd(38)} ${String(z.n).padStart(4)} | ${String(z.sajt).padStart(4)} | ${String(z.delfi).padStart(4)} | ${String(z.ol).padStart(4)} | ${String(z.nije).padStart(4)}${z.podrzan ? "" : "   (izdavač bez podrške u skripti)"}`);
+    console.log("\n── Po izdavaču (obrađeno | sajt izdavača | Delfi | Korisna | Open Library | nije nađeno)");
+    for (const [g, z] of redom.slice(0, 25)) console.log(`   ${skrati(g, 38).padEnd(38)} ${String(z.n).padStart(4)} | ${String(z.sajt).padStart(4)} | ${String(z.delfi).padStart(4)} | ${String(z.korisna).padStart(4)} | ${String(z.ol).padStart(4)} | ${String(z.nije).padStart(4)}${z.podrzan ? "" : "   (izdavač bez podrške u skripti)"}`);
     if (redom.length > 25) console.log(`   … još ${redom.length - 25} izdavača`);
     const bez = redom.filter(([, z]) => !z.podrzan);
     console.log(`\n── Izdavači BEZ podrške u skripti, u ovom uzorku (${bez.length}): kandidati za proveru robots.txt-a i pretrage po ISBN-u`);
