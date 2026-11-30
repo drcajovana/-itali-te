@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth-context.js";
-import { formatDatum, prikazaniNapredak, uredjenNapredak } from "../lib/polica-logika.js";
+import { brojStrane, formatDatum, NAJVISE_STRANA, prikazaniNapredak, unosStrane } from "../lib/polica-logika.js";
 import { postaviNapredak, postaviStanje, ucitajRedPolice, ukloniSaPolice } from "../lib/polica.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -9,11 +9,15 @@ import TrakaNapretka from "./TrakaNapretka.jsx";
 const T = tekst.knjigaEkran.polica;
 const STANJA = ["zelim", "citam", "procitano"];
 
-// Stanje knjige na MOJOJ polici (Želim, Čitam, Pročitano), napredak čitanja i „Označi kao pročitano".
+const uPolje = (v) => (v == null ? "" : String(v));
+const samoCifre = (v) => v.replace(/\D/g, "").slice(0, String(NAJVISE_STRANA).length);
+
+// Stanje knjige na MOJOJ polici (Želim, Čitam, Pročitano), napredak po stranici i „Označi kao pročitano".
 export default function StanjePolice({ knjiga }) {
   const { clan } = useAuth();
   const [red, setRed] = useState(undefined); // undefined: učitava se; null: knjige nema na polici
-  const [napredak, setNapredak] = useState("0");
+  const [strana, setStrana] = useState("");
+  const [ukupno, setUkupno] = useState("");
   const [zauzet, setZauzet] = useState(false);
   const [poruka, setPoruka] = useState(null); // { tekst, greska }
   const [uklanjanje, setUklanjanje] = useState(false); // pitanje „Уклонити књигу са полице?" je otvoreno
@@ -24,7 +28,8 @@ export default function StanjePolice({ knjiga }) {
       .then((r) => {
         if (otkazano) return;
         setRed(r);
-        setNapredak(String(prikazaniNapredak(r)));
+        setStrana(uPolje(r?.strana));
+        setUkupno(uPolje(r?.ukupno_strana));
       })
       .catch((e) => {
         console.error("učitavanje police:", e);
@@ -56,21 +61,26 @@ export default function StanjePolice({ knjiga }) {
     uradi(async () => {
       const r = await postaviStanje(clan.id, knjiga.id, novo, red);
       setRed(r);
-      setNapredak(String(prikazaniNapredak(r)));
+      setStrana(uPolje(r.strana));
+      setUkupno(uPolje(r.ukupno_strana));
     }, T.sacuvano);
 
   const sacuvajNapredak = () => {
-    const n = uredjenNapredak(napredak);
-    if (n === null) return setPoruka({ tekst: T.napredakGreska, greska: true });
-    return uradi(async () => setRed(await postaviNapredak(red.id, n)), T.sacuvano, T.napredakGreska);
+    const unos = unosStrane(strana, ukupno);
+    if (!unos.ok) return setPoruka({ tekst: T.straneGreske[unos.razlog], greska: true });
+    return uradi(async () => setRed(await postaviNapredak(red.id, unos.polja)), T.sacuvano, T.napredakGreska);
   };
+
+  const brojUkupno = brojStrane(ukupno, 1); // klizač se pojavljuje tek kad se zna koliko strana ima knjiga
+  const naKlizacu = Math.min(brojStrane(strana) ?? 0, brojUkupno ?? 0);
 
   const ukloni = () =>
     uradi(
       async () => {
         await ukloniSaPolice(red.id);
         setRed(null);
-        setNapredak("0");
+        setStrana("");
+        setUkupno("");
         setUklanjanje(false);
       },
       T.uklonjeno,
@@ -106,19 +116,35 @@ export default function StanjePolice({ knjiga }) {
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">{T.napredak}</h3>
             <TrakaNapretka procenat={prikazaniNapredak(red)} oznaka={T.napredak} />
-            <label className="block text-sm font-medium tabular-nums" htmlFor="napredak-klizac">
-              {T.napredakVrednost.replace("{n}", napredak)}
-            </label>
-            <input
-              id="napredak-klizac"
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={uredjenNapredak(napredak) ?? 0}
-              onChange={(e) => setNapredak(e.target.value)}
-              className="block h-11 w-full accent-bordo"
-            />
+            {brojUkupno === null ? (
+              <p className="text-sm text-mastilo-2">{T.upisiteUkupno}</p>
+            ) : (
+              <>
+                <label className="block text-sm font-medium tabular-nums" htmlFor="strana-klizac">
+                  {T.stranaOd.replace("{n}", String(naKlizacu)).replace("{ukupno}", String(brojUkupno))}
+                </label>
+                <input
+                  id="strana-klizac"
+                  type="range"
+                  min={0}
+                  max={brojUkupno}
+                  step={1}
+                  value={naKlizacu}
+                  onChange={(e) => setStrana(e.target.value)}
+                  className="block h-11 w-full accent-bordo"
+                />
+              </>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col justify-end gap-1 text-sm font-medium">
+                {T.strana}
+                <input inputMode="numeric" autoComplete="off" value={strana} onChange={(e) => setStrana(samoCifre(e.target.value))} className={`${stil.polje} tabular-nums`} />
+              </label>
+              <label className="flex flex-col justify-end gap-1 text-sm font-medium">
+                {T.ukupnoStrana}
+                <input inputMode="numeric" autoComplete="off" value={ukupno} onChange={(e) => setUkupno(samoCifre(e.target.value))} className={`${stil.polje} tabular-nums`} />
+              </label>
+            </div>
             <button type="button" disabled={zauzet} onClick={sacuvajNapredak} className={stil.okvirno}>
               {T.napredakSacuvaj}
             </button>

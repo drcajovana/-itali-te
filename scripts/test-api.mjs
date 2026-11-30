@@ -1672,7 +1672,12 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
   provera("Pročitano („Označi kao pročitano”): datum kraja je danas, napredak 100, datum početka se ne izmišlja", JSON.stringify(L.promenaStanja({ status: "citam", napredak: 40 }, "procitano", DAN)) === JSON.stringify({ status: "procitano", datum_kraja: DAN, napredak: 100 }) && !("datum_pocetka" in L.promenaStanja(null, "procitano", DAN)));
   provera("nepoznato stanje je greška", (() => { try { L.promenaStanja(null, "gotovo", DAN); return false; } catch { return true; } })());
 
-  // napredak
+  // napredak po stranici
+  provera("strana: ceo broj od 0 (broj strana od 1) do 10000, inače null", L.brojStrane("120") === 120 && L.brojStrane(0) === 0 && L.brojStrane("0", 1) === null && L.brojStrane(" 288 ", 1) === 288 && L.brojStrane("10001") === null && [null, undefined, "", "-1", "1.5", "abc", "1e3"].every((v) => L.brojStrane(v) === null));
+  const un = L.unosStrane("120", "288");
+  provera("unos strane: čuva stranu, broj strana i procenat zaokružen naniže (100 tek na poslednjoj strani)", un.ok && JSON.stringify(un.polja) === JSON.stringify({ strana: 120, ukupno_strana: 288, napredak: 41 }) && L.unosStrane("287", "288").polja.napredak === 99 && L.unosStrane("288", "288").polja.napredak === 100 && L.unosStrane("0", "288").polja.napredak === 0, un);
+  provera("unos strane: bez broja strana, bez strane i strana preko poslednje se ne čuvaju", L.unosStrane("10", "").razlog === "ukupno" && L.unosStrane("10", "0").razlog === "ukupno" && L.unosStrane("", "288").razlog === "strana" && L.unosStrane("289", "288").razlog === "preko");
+  provera("ponovno čitanje: strana se briše, broj strana knjige ostaje; inače se strana ne dira", L.promenaStanja({ status: "procitano", strana: 288, ukupno_strana: 288 }, "citam", DAN).strana === null && !("ukupno_strana" in L.promenaStanja({ status: "procitano" }, "citam", DAN)) && !("strana" in L.promenaStanja({ status: "zelim", strana: 30 }, "citam", DAN)));
   for (const [ulaz, ocekivano] of [[0, 0], [45, 45], [100, 100], ["70", 70], [" 80 ", 80], [-1, null], [101, null], [45.5, null], ["abc", null], ["", null], [null, null], ["1e2", null], ["1000", null]]) {
     provera(`uredjenNapredak(${JSON.stringify(ulaz)}) = ${ocekivano}`, L.uredjenNapredak(ulaz) === ocekivano, L.uredjenNapredak(ulaz));
   }

@@ -30,6 +30,7 @@ export function promenaStanja(red, novo, dan = danas()) {
       datum_pocetka: red?.datum_pocetka ?? dan,
       datum_kraja: null,
       napredak: red?.status === "procitano" ? 0 : (red?.napredak ?? 0),
+      ...(red?.status === "procitano" ? { strana: null } : {}), // broj strana izdanja ostaje
     };
   }
   return { status: "procitano", datum_kraja: dan, napredak: 100 };
@@ -40,6 +41,27 @@ export function uredjenNapredak(v) {
   if (typeof v === "string" && !/^\d{1,3}$/.test(v.trim())) return null;
   const n = typeof v === "string" ? Number(v) : v;
   return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
+}
+
+export const NAJVISE_STRANA = 10000; // ista granica je u bazi (0031)
+
+// Broj strane iz polja forme ili iz reda: ceo broj od `najmanje` do NAJVISE_STRANA, inače null.
+export function brojStrane(v, najmanje = 0) {
+  const t = String(v ?? "").trim();
+  if (!/^\d{1,5}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= najmanje && n <= NAJVISE_STRANA ? n : null;
+}
+
+// Šta se čuva kad član upiše stranu: { ok: true, polja } ili { ok: false, razlog: "ukupno" | "strana" | "preko" }.
+// Procenat se zaokružuje naniže, pa 100 piše tek na poslednjoj strani.
+export function unosStrane(strana, ukupno) {
+  const u = brojStrane(ukupno, 1);
+  if (u === null) return { ok: false, razlog: "ukupno" };
+  const s = brojStrane(strana);
+  if (s === null) return { ok: false, razlog: "strana" };
+  if (s > u) return { ok: false, razlog: "preko" };
+  return { ok: true, polja: { strana: s, ukupno_strana: u, napredak: Math.floor((s * 100) / u) } };
 }
 
 // Napredak za prikaz: procitano je uvek 100, zelim je 0, citam je ono što piše u redu.

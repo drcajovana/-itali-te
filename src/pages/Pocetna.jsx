@@ -93,7 +93,11 @@ export default function Pocetna() {
                           <TrakaNapretka procenat={prikazaniNapredak(r)} />
                         </span>
                         <span className="mt-2 flex items-center justify-between gap-2 text-[12px] tabular-nums text-mastilo-2">
-                          <span>{T.napredakPostotak.replace("{n}", String(prikazaniNapredak(r)))}</span>
+                          <span>
+                            {r.strana != null && r.ukupno_strana
+                              ? T.napredakStrana.replace("{n}", String(r.strana)).replace("{ukupno}", String(r.ukupno_strana))
+                              : T.napredakPostotak.replace("{n}", String(prikazaniNapredak(r)))}
+                          </span>
                         </span>
                       </span>
                     </Link>

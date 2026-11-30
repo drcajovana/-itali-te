@@ -8,12 +8,13 @@ import { promenaStanja, urediUtisak } from "./polica-logika.js";
 import { supabase } from "./supabase.js";
 
 const KNJIGA_ZA_PRIKAZ = "id, naslov, autor, isbn, korice_url, korice_izvor";
+const KOLONE_POLICE = "id, status, napredak, strana, ukupno_strana, datum_pocetka, datum_kraja"; // strana i ukupno_strana: 0031
 
 // Moja polica sa podacima o knjigama.
 export async function ucitajPolicu(clanId) {
   const { data, error } = await supabase
     .from("polica")
-    .select(`id, status, napredak, datum_pocetka, datum_kraja, izmenjeno, knjiga:knjige(${KNJIGA_ZA_PRIKAZ})`)
+    .select(`${KOLONE_POLICE}, izmenjeno, knjiga:knjige(${KNJIGA_ZA_PRIKAZ})`)
     .eq("clan_id", clanId)
     .order("izmenjeno", { ascending: false });
   if (error) throw error;
@@ -24,7 +25,7 @@ export async function ucitajPolicu(clanId) {
 export async function ucitajRedPolice(clanId, knjigaId) {
   const { data, error } = await supabase
     .from("polica")
-    .select("id, status, napredak, datum_pocetka, datum_kraja")
+    .select(KOLONE_POLICE)
     .eq("clan_id", clanId)
     .eq("knjiga_id", knjigaId)
     .maybeSingle();
@@ -37,7 +38,7 @@ export async function postaviStanje(clanId, knjigaId, novo, postojeci = null) {
   const { data, error } = await supabase
     .from("polica")
     .upsert({ clan_id: clanId, knjiga_id: knjigaId, ...promenaStanja(postojeci, novo) }, { onConflict: "clan_id,knjiga_id" })
-    .select("id, status, napredak, datum_pocetka, datum_kraja")
+    .select(KOLONE_POLICE)
     .single();
   if (error) throw error;
   return data;
@@ -51,8 +52,9 @@ export async function ukloniSaPolice(redId) {
   if (!data?.length) throw new Error("nijedan red nije uklonjen");
 }
 
-export async function postaviNapredak(redId, napredak) {
-  const { data, error } = await supabase.from("polica").update({ napredak }).eq("id", redId).select("id, status, napredak, datum_pocetka, datum_kraja").single();
+// `polja` pravi unosStrane (polica-logika.js): strana, ukupno_strana i iz njih izračunat napredak.
+export async function postaviNapredak(redId, polja) {
+  const { data, error } = await supabase.from("polica").update(polja).eq("id", redId).select(KOLONE_POLICE).single();
   if (error) throw error;
   return data;
 }

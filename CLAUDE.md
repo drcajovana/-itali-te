@@ -296,6 +296,9 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 upisuje „Pročitano" samo na policu člana čiji je broj kartice u dnevniku i samo na njegov zahtev; postojeće redove ne menja. Nije osnova za ekran
 kojim bi bibliotekar pisao u tuđu policu.
 
+**Napredak po stranici** (0031, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
+upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
+
 ## Utisak sa pulta (/bibliotekar/utisak)
 
 - Bibliotekar upisuje utisak U IME člana (običan klijent, RLS `utisci_insert` uz `uneo_bibliotekar_id = auth.uid()`). **Potpis čuva okidač**

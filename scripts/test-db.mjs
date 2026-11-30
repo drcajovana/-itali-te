@@ -114,7 +114,8 @@ try {
   const NOVI_DOMENI_29 = ["pravoslavnarec.com", "portalibris.rs"];
   const NOVI_DOMENI = [...NOVI_DOMENI_28, ...NOVI_DOMENI_29];
   const ZANR30 = fajlovi.filter((f) => /^0030_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x))) await pusti(f);
+  const STRANA31 = fajlovi.filter((f) => /^0031_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !STRANA31.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2096,6 +2097,25 @@ try {
   ok((await db.query("select count(*)::int as n from polica where knjiga_id = $1", [KUP])).rows[0].n === 1, "tuđi red police za istu knjigu ostaje", null);
   ok((await db.query("select count(*)::int as n from utisci where knjiga_id = $1 and clan_id = $2", [KUP, UA])).rows[0].n === 1, "utisak člana o knjizi ostaje posle uklanjanja sa police", null);
   ok((await db.query("select count(*)::int as n from knjige where id = $1", [KUP])).rows[0].n === 1, "knjiga ostaje u bazi", null);
+
+  // ───────── 0031: strana na polici ─────────
+  faza("0031: strana na kojoj je čitalac stao i broj strana knjige (menja samo vlasnik)");
+  const otisak31 = async () =>
+    JSON.stringify((await db.query("select c.relname, p.polname, p.polcmd::text as cmd, pg_get_expr(p.polqual, p.polrelid) as q, pg_get_expr(p.polwithcheck, p.polrelid) as w from pg_policy p join pg_class c on c.oid = p.polrelid order by 1, 2")).rows);
+  const politikePre31 = await otisak31();
+  for (const f of STRANA31) await pusti(f);
+  for (const f of STRANA31) await pusti(f); // idempotentna
+  ok((await otisak31()) === politikePre31, "0031: nijedna politika nije dodata, izbrisana ni izmenjena (i posle drugog puštanja)");
+  const K31 = (await db.query("insert into knjige (naslov) values ('Knjiga za strane') returning id")).rows[0].id;
+  r = await kao("authenticated", UA, "insert into public.polica (clan_id, knjiga_id, status) values ($1, $2, 'citam') returning id, strana, ukupno_strana", [UA, K31]);
+  ok(!r.greska && r.redovi[0].strana === null && r.redovi[0].ukupno_strana === null, "nov red police nema stranu ni broj strana", r.greska?.message ?? r.redovi);
+  const p31 = r.redovi?.[0]?.id;
+  for (const [naziv, s, u, dobro] of [["120 od 288", 120, 288, true], ["0 od 1", 0, 1, true], ["poslednja", 288, 288, true], ["bez broja strana", 50, null, true], ["preko poslednje", 289, 288, false], ["negativna", -1, 288, false], ["knjiga od 0 strana", null, 0, false], ["preko granice", null, 10001, false]]) {
+    r = await kao("authenticated", UA, "update public.polica set strana = $2, ukupno_strana = $3 where id = $1 returning strana, ukupno_strana", [p31, s, u]);
+    ok(dobro ? !r.greska && r.redovi[0]?.strana === s && r.redovi[0]?.ukupno_strana === u : Boolean(r.greska), `polica.strana ${naziv}: ${dobro ? "prolazi" : "odbija baza"}`, r.greska?.message ?? r.redovi);
+  }
+  r = await kao("authenticated", UB, "update public.polica set strana = 1 where id = $1 returning id", [p31]);
+  ok(!r.greska && r.redovi.length === 0, "tuđu stranu na polici ne može da menja drugi član", r.greska?.message ?? r.redovi);
 
   // ───────── opšte ─────────
   faza("Opšta pravila");
