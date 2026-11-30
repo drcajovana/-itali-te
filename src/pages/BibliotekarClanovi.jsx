@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import Avatar from "../components/Avatar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import PinPrikaz from "../components/PinPrikaz.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { ocistiIme, proveriBrojKarte } from "../lib/clan-unos.js";
 import { NAJVISE_CLANOVA, napraviClana, porukaClanova, postaviAktivnost, resetujPin, ucitajClanove } from "../lib/clanovi.js";
 import { mozeDaUpravlja } from "../lib/osoblje-logika.js";
+import { ukloniSliku } from "../lib/slika-clana.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -23,7 +25,7 @@ export default function BibliotekarClanovi() {
   const [ime, setIme] = useState("");
   const [greskaForme, setGreskaForme] = useState(null);
   const [pin, setPin] = useState(null); // { nov, clan, pin } dok se prikazuje; nigde se ne čuva
-  const [potvrda, setPotvrda] = useState(null); // { id, vrsta: "pin" | "deaktiviraj" }
+  const [potvrda, setPotvrda] = useState(null); // { id, vrsta: "pin" | "deaktiviraj" | "slika" }
   const [zauzet, setZauzet] = useState(false);
   const [poruka, setPoruka] = useState(null); // { tekst, greska }
 
@@ -95,6 +97,15 @@ export default function BibliotekarClanovi() {
       const r = await postaviAktivnost(c.id, !c.aktivan);
       setStanje((s) => ({ ...s, lista: s.lista.map((x) => (x.id === c.id ? { ...x, aktivan: r.aktivan } : x)) }));
       setPoruka({ tekst: r.aktivan ? T.aktivirano : T.deaktivirano });
+    });
+
+  // Neprikladna slika: bibliotekar je samo uklanja (okidač iz 0031 ne dozvoljava da je postavi umesto člana).
+  const ukloniSlikuClana = (c) =>
+    uradi(async () => {
+      setPotvrda(null);
+      await ukloniSliku(c.id, c.avatar_url);
+      setStanje((s) => ({ ...s, lista: s.lista.map((x) => (x.id === c.id ? { ...x, avatar_url: null } : x)) }));
+      setPoruka({ tekst: T.slikaUklonjena });
     });
 
   return (
@@ -196,6 +207,11 @@ export default function BibliotekarClanovi() {
             const pita = potvrda?.id === c.id ? potvrda.vrsta : null;
             return (
               <li key={c.id} className={stil.karta}>
+                {c.avatar_url && (
+                  <div className="mb-2">
+                    <Avatar id={c.id} nadimak={c.nadimak || c.ime} slika={c.avatar_url} velika />
+                  </div>
+                )}
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-base font-semibold tracking-tight">{c.ime}</p>
                   {!c.aktivan && <span className={stil.izvor}>{T.neaktivan}</span>}
@@ -231,8 +247,27 @@ export default function BibliotekarClanovi() {
                   </div>
                 )}
 
+                {pita === "slika" && (
+                  <div role="group" aria-label={T.slikaPitanje.replace("{ime}", c.ime)} className="mt-3 space-y-2 rounded-srednji border border-bordo p-3">
+                    <p className="text-sm font-semibold">{T.slikaPitanje.replace("{ime}", c.ime)}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={zauzet} onClick={() => ukloniSlikuClana(c)} className={stil.veliko}>
+                        {T.slikaDa}
+                      </button>
+                      <button type="button" disabled={zauzet} onClick={() => setPotvrda(null)} className={stil.tiho}>
+                        {T.odustani}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {!pita && (upravlja || mozeAktivnost) && (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {mozeAktivnost && c.avatar_url && (
+                      <button type="button" disabled={zauzet} onClick={() => setPotvrda({ id: c.id, vrsta: "slika" })} className={stil.pilula}>
+                        {T.ukloniSliku}
+                      </button>
+                    )}
                     {upravlja && (
                       <button type="button" disabled={zauzet} onClick={() => setPotvrda({ id: c.id, vrsta: "pin" })} className={stil.pilula}>
                         {T.noviPin}

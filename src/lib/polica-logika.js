@@ -43,7 +43,7 @@ export function uredjenNapredak(v) {
   return Number.isInteger(n) && n >= 0 && n <= 100 ? n : null;
 }
 
-export const NAJVISE_STRANA = 10000; // ista granica je u bazi (0031)
+export const NAJVISE_STRANA = 10000; // ista granica je u bazi (0032)
 
 // Broj strane iz polja forme ili iz reda: ceo broj od `najmanje` do NAJVISE_STRANA, inače null.
 export function brojStrane(v, najmanje = 0) {

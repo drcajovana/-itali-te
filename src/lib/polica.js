@@ -8,7 +8,7 @@ import { promenaStanja, urediUtisak } from "./polica-logika.js";
 import { supabase } from "./supabase.js";
 
 const KNJIGA_ZA_PRIKAZ = "id, naslov, autor, isbn, korice_url, korice_izvor";
-const KOLONE_POLICE = "id, status, napredak, strana, ukupno_strana, datum_pocetka, datum_kraja"; // strana i ukupno_strana: 0031
+const KOLONE_POLICE = "id, status, napredak, strana, ukupno_strana, datum_pocetka, datum_kraja"; // strana i ukupno_strana: 0032
 
 // Moja polica sa podacima o knjigama.
 export async function ucitajPolicu(clanId) {

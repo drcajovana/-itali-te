@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase.js";
 import { AuthContext } from "../lib/auth-context.js";
 import { jeIspravnaKartica, kartaUEmail, normalizujKarticu } from "../lib/kartica.js";
+import { zaboraviLinkove } from "../lib/slika-clana.js";
 
-const KOLONE = "id, broj_kartice, ime, nadimak, uloga, aktivan, sifra_poziva";
+const KOLONE = "id, broj_kartice, ime, nadimak, uloga, aktivan, sifra_poziva, avatar_url";
 
 // Greška prijave → razlog za prikaz. Pogrešna karta i pogrešan PIN su namerno
 // isti razlog: Auth ih ionako vraća kao istu grešku (invalid_credentials).
@@ -76,7 +77,10 @@ export default function AuthProvider({ children }) {
     return error ? { ok: false, razlog: razlogGreske(error) } : { ok: true };
   }, []);
 
-  const odjavi = useCallback(() => supabase.auth.signOut(), []);
+  const odjavi = useCallback(() => {
+    zaboraviLinkove();
+    return supabase.auth.signOut();
+  }, []);
 
   const osveziClana = useCallback(async () => {
     if (!idClana) return;

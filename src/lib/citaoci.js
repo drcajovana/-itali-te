@@ -12,13 +12,13 @@ const KNJIGA_ZA_PRIKAZ = "id, naslov, autor, isbn, korice_url, korice_izvor";
 
 // Pozivi i veze (pogled moje_veze: samo moje, bez blokiranih, sa nadimkom druge strane).
 export async function ucitajVeze() {
-  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, kreirana, potvrdjena, nadimak").order("kreirana", { ascending: false });
+  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, kreirana, potvrdjena, nadimak, slika").order("kreirana", { ascending: false });
   if (error) throw error;
   return data ?? [];
 }
 
 export async function ucitajVezu(id) {
-  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, nadimak").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, nadimak, slika").eq("id", id).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -26,7 +26,7 @@ export async function ucitajVezu(id) {
 // Veza sa jednim članom (po id-u člana) ili null. Ako veze nema ili postoji blokada, pogled ne
 // vraća ništa: ekran ne može da razlikuje „nema veze" od „blokada", i ne treba.
 export async function ucitajVezuSaClanom(clanId) {
-  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, nadimak").eq("clan_id", clanId).eq("status", "prihvacena").maybeSingle();
+  const { data, error } = await supabase.from("moje_veze").select("id, clan_id, smer, status, nadimak, slika").eq("clan_id", clanId).eq("status", "prihvacena").maybeSingle();
   if (error) throw error;
   return data;
 }

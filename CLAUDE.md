@@ -159,6 +159,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   **Režim `--izdavac=sve`** (sve knjige iz fonda bez korice sa ISBN-om: sajt izdavača, pa `--delfi`, pa Open Library ISBN-13 pa ISBN-10, najviše 1 zahtev na 3.5 s, samo image/jpeg veći od 1 KB):
   vidi `docs/korice-izdavaci.md`. Novi izdavač se uključuje tek po vlasničinoj potvrdi, posle provere robots.txt-a i pretrage po ISBN-u.
   **Prometej i Data Status uključeni su po potvrdi vlasnice (2026-11-24)**, njihovi domeni su dodati u belu listu (migracija 0028). Crawl-delay iz robots.txt-a važi samo za sajt koji ga traži (Data Status: 10 s).
+  **Geopoetika je uključena po potvrdi vlasnice (2026-11-29)**; domen slika `geopoetika.mpanel.app` je dozvoljen samo kroz `slikeDomeni` u skripti.
 - **Ne dodavati domene izdavača** u listu za korice. `knjige.korice_url`: samo https, do 500
   znakova, samo domeni sa liste (`DOZVOLJENI_DOMENI_KORICA` u `api/_lib/bela-lista.js` I
   `privatno.domeni_korica`; `npm run test:db` pada ako se razilaze). U praksi se koriste samo
@@ -249,6 +250,16 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   blokade (`blokade_svoje`). Veza se ne vraća sama (pri blokadi je obrisana). Blokirani ne saznaje ni za blokadu ni za odblokiranje: nikakav
   signal, nikakva poruka. Ekran Читаоци ne pominje blokadu u toku poziva (isti odgovor za nepostojeću i blokiranu šifru).
 
+## Slika na profilu (migracija 0031)
+
+- **Odluka vlasnice (2026-11-29):** sliku vide samo sam član, povezani čitaoci (prihvaćena veza, bez blokade) i bibliotekari.
+  Ne prikazivati je uz javne utiske ni nepoznatim čitaocima.
+- Bucket `slike-clanova` **nije javan**; prikaz je preko potpisanog linka (`src/lib/slika-clana.js`, `Avatar.jsx`). U
+  `clanovi.avatar_url` je putanja `<id člana>/<ime>.(webp|jpg)`, ne adresa. Postavlja je samo član (okidač
+  `clanovi_slika_zastita_biu`); bibliotekar je samo uklanja, na ekranu „Чланови".
+- Pregledač pre slanja iseca kvadrat 256 px (time otpadaju EXIF podaci). Drugim članovima putanja stiže samo kroz `moje_veze.slika`.
+- Brisanje naloga ne briše fajl: fasciklu u Storage-u obrisati ručno.
+
 ## Nabavka (/bibliotekar/nabavka)
 
 - **Izveštaj je samo agregat.** Čita se isključivo pogled `izvestaj_za_nabavku` (nad `privatno.izvestaj_nabavke()`,
@@ -296,7 +307,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 upisuje „Pročitano" samo na policu člana čiji je broj kartice u dnevniku i samo na njegov zahtev; postojeće redove ne menja. Nije osnova za ekran
 kojim bi bibliotekar pisao u tuđu policu.
 
-**Napredak po stranici** (0031, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
+**Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
 upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
 
 ## Utisak sa pulta (/bibliotekar/utisak)
@@ -409,7 +420,7 @@ Service Worker **nikad ne presreće POST zahteve**.
   veza, instalacija. Nova verzija se primenjuje **tek na dodir „Освежи"** (traka `TrakeLjuske`), nikad tiho usred rada.
 - Traka „Нема везе са интернетом" prati `navigator.onLine` (približno); greške učitavanja i dalje imaju poruke na ekranima.
 - Instalacija: `KarticaInstalacije` na Profilu (dugme preko `beforeinstallprompt`; iPhone: uputstvo „Подели → Додај на почетни екран").
-- `theme_color` i `background_color` su boja aplikacije (`#f4efe5`), jer je zaglavlje bež.
+- `theme_color` i `background_color` u manifestu su bordo ikone (`#4d0000`), da ekran učitavanja bude ceo bordo (2026-11-29). `<meta name="theme-color">` u `index.html` ostaje bež (`#f4efe5`), jer je zaglavlje bež.
 - **Znak aplikacije** je lepeza od pet knjiga (bordo i zlatna), bez slova: `public/znak.svg` (zaglavlje i ekran za prijavu) i PNG ikone (favicon, apple-touch-icon, `icons/`).
   Sve pravi `node scripts/napravi-ikone.mjs` (bez novih paketa); znak se menja samo tamo (geometrija, boje), pa se pokrene ponovo. **Logo biblioteke** (`public/logo.png`,
   ДНБ 1846) ostaje na ekranu za prijavu (uz naziv ustanove) i na članskoj karti za štampu; ne koristi se kao ikona aplikacije.
