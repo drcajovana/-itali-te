@@ -111,6 +111,7 @@ samo za prikaz uživo. `iz-linka` dodaje `korica`: samo **predlog adrese** slike
 | `api/iz-linka.js` | čita Open Graph i JSON-LD jedne stranice knjige: bibliotekarska polja (naslov, autor, izdavač, godina, ISBN; `izvor: 'link'`) i predlog adrese korice; kad parser ne nađe ništa, vraća bar naslov iz `<title>` |
 | `api/iz-liste.js` | **samo bibliotekar i administrator**: čita JEDNU stranicu sa spiskom knjiga jednog izdavača (posle provere robots.txt) i vraća najviše 50 linkova ka knjigama; ne čuva ništa, ne prati paginaciju |
 | `api/korica-iz-linka.js` | **samo bibliotekar i administrator** (uloga se čita na serveru): preuzima predloženu sliku jednom i čuva je u Storage (vidi „Korice”) |
+| `api/korica-clana.js` | član koji doda knjigu sa linka: korica sa te stranice, samo sa sajtova iz `src/lib/korice-od-clana.js`, samo za svoju novu knjigu bez korice, 10 na sat |
 | `api/napravi-clana.js` | **samo bibliotekar i administrator**: pravi Auth nalog `{karta}@citaliste.local` i red u `clanovi` (uloga uvek `citalac`), vraća PIN jednom (vidi „Uputstvo za bibliotekare”) |
 | `api/resetuj-pin.js` | **samo bibliotekar i administrator**: postavlja novi 6-cifreni PIN i vraća ga jednom; bibliotekar samo čitaocima |
 

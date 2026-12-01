@@ -42,6 +42,9 @@ export async function koricaIzLinka(knjigaId, url) {
   return rezultati[0];
 }
 
+// Korica uz knjigu koju je član sam dodao sa linka. Šalje se samo adresa STRANICE; sliku sa nje bira server (api/korica-clana.js).
+export const koricaZaClana = (knjigaId, stranica) => pozoviApi("/api/korica-clana", { knjigaId, stranica });
+
 // `knjiga` je ili red iz naše baze (ima `id`), ili POTVRĐENI spoljni rezultat:
 // { podaci }, gde su `podaci` izlaz iz urediPotvrdu (ono što je član
 // video u formi i potvrdio). Vraća id knjige u našoj bazi, a ako je još nema, upisuje je.
@@ -69,17 +72,26 @@ async function nadjiIliUpisi(knjiga) {
     }
     throw error;
   }
-  return { id: data.id, uFondu: data.u_fondu };
+  return { id: data.id, uFondu: data.u_fondu, nova: true };
 }
 
-// Dodavanje na policu (status: citam | procitano | zelim). Vraća { uFondu }.
+// Dodavanje na policu (status: citam | procitano | zelim). Vraća { uFondu, korica }.
+// `knjiga.koricaSa` (adresa stranice): korica se traži samo za NOVU knjigu i tek posle police; njena greška ne poništava dodavanje
+// (korica: "preuzeta" | "nije" | null).
 export async function dodajNaPolicu(clanId, knjiga, status) {
-  const { id, uFondu } = await nadjiIliUpisi(knjiga);
+  const { id, uFondu, nova } = await nadjiIliUpisi(knjiga);
   const { error } = await supabase
     .from("polica")
     .upsert({ clan_id: clanId, knjiga_id: id, status }, { onConflict: "clan_id,knjiga_id" });
   if (error) throw error;
-  return { uFondu };
+  let korica = null;
+  if (nova && knjiga.koricaSa) {
+    korica = await koricaZaClana(id, knjiga.koricaSa).then(
+      () => "preuzeta",
+      (e) => (console.error("korica sa linka:", e?.kod ?? e), "nije")
+    );
+  }
+  return { uFondu, korica };
 }
 
 // 4. Ručni upis: naslov i autor, ništa više. Ide na policu kao „želim da pročitam";

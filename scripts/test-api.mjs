@@ -204,6 +204,8 @@ const resetujPinHandler = (await import("../api/resetuj-pin.js")).default;
 const { noviPin } = await import("../api/_lib/pin.js");
 const clanUnos = await import("../src/lib/clan-unos.js");
 const { tipSlike } = await import("../api/_lib/slika.js");
+const { readFileSync: citajFajl } = await import("node:fs");
+const citajIzvor = (p) => citajFajl(new URL(`../${p}`, import.meta.url), "utf8");
 
 // ───────────────────────── ispis ─────────────────────────
 
@@ -1597,6 +1599,70 @@ faza("14. Korica sa linka (api/korica-iz-linka.js): samo bibliotekar, slika se p
   stanje.brojac.clear();
 }
 
+faza("14b. Korica uz knjigu koju je dodao član (api/korica-clana.js)");
+{
+  const handler = (await import("../api/korica-clana.js")).default;
+  const KC = await import("../src/lib/korice-od-clana.js");
+  const { DOZVOLJENI_DOMENI } = await import("../api/_lib/bela-lista.js");
+  provera("sajtovi za koricu od člana su podskup liste za čitanje linkova; carobnaknjiga.rs nije među njima", Object.keys(KC.KORICE_OD_CLANA).every((d) => DOZVOLJENI_DOMENI.includes(d)) && KC.domeniKoriceZaStranicu("https://carobnaknjiga.rs/x") === null && KC.domeniKoriceZaStranicu("http://laguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://zlaguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://www.laguna.rs/x").join() === "laguna.rs,laguna.oozmi-cdn.com");
+
+  const A = CLANOVI["tok-a"];
+  const K = randomUUID();
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 5)]);
+  const SLIKA = "https://laguna.oozmi-cdn.com/korice/k.jpg";
+  const html = (slika, isbn = "978-86-521-2603-3") => stranica(`<script type="application/ld+json">{"@type":"Book","name":"Derviš i smrt","isbn":"${isbn}","image":"${slika}"}</script>`);
+  let n = 0;
+  let mreza = [];
+  const priprema = ({ slika = SLIKA, isbn, red = {} } = {}) => {
+    const URL_ = `https://laguna.rs/knjiga/${++n}`; // nova adresa, da keš stranice ne utiče
+    stanje.brojac.clear();
+    stanje.pozivi.length = 0;
+    stanje.patchevi.length = 0;
+    stanje.otpremljeno.length = 0;
+    stanje.knjige.set(K, { id: K, naslov: "Derviš i smrt", isbn: "9788652126033", korice_url: null, uneo_id: A.id, ...red });
+    mreza = podmetni({ [URL_]: html(slika, isbn), [slika]: { status: 200, tip: "image/jpeg", telo: JPEG } });
+    return { stranica: URL_, knjigaId: K };
+  };
+  const nista = () => stanje.otpremljeno.length === 0 && stanje.patchevi.length === 0;
+
+  let telo = priprema();
+  let o = await z(handler, { telo });
+  provera("član, bez tokena: 401, ništa se ne čita", o.status === 401 && mreza.length === 0, o.status);
+  o = await z(handler, { token: "tok-a", telo: { stranica: "https://carobnaknjiga.rs/x", knjigaId: K } });
+  provera("sajt sa kog se korica ne preuzima: 422, bez mreže i bez trošenja ograničenja", o.status === 422 && o.telo.greska.kod === "korica_nije_dozvoljena" && mreza.length === 0 && stanje.pozivi.length === 0, o.telo);
+
+  o = await z(handler, { token: "tok-a", telo: { ...telo, url: "https://laguna.rs/podmetnuta.jpg" } });
+  provera("član dobija koricu za svoju novu knjigu: slika je ona sa stranice (adresa iz zahteva se ne uzima), čuva se u našem Storage-u", o.status === 200 && o.telo.rezultati[0].korica_poreklo === SLIKA && mreza.join() === `${telo.stranica},${SLIKA}` && stanje.otpremljeno.length === 1 && stanje.patchevi[0].telo.korice_izvor === "preuzeto", { status: o.status, telo: o.telo, mreza });
+  provera("ograničenje: kanta 'korica-clana', 10 na sat", stanje.pozivi.length === 1 && stanje.pozivi[0].kanta === "korica-clana" && stanje.pozivi[0].najvise === 10, stanje.pozivi);
+
+  telo = priprema({ red: { uneo_id: CLANOVI["tok-b"].id } });
+  o = await z(handler, { token: "tok-a", telo });
+  provera("tuđa knjiga: 403, bez čitanja i upisa", o.status === 403 && o.telo.greska.kod === "nije_vasa_knjiga" && mreza.length === 0 && nista(), o.telo);
+  telo = priprema({ red: { uneo_id: null } });
+  o = await z(handler, { token: "tok-a", telo });
+  provera("knjiga iz fonda (bez unosioca): 403", o.status === 403 && nista(), o.telo);
+  telo = priprema({ red: { korice_url: "https://x.example/k.jpg" } });
+  o = await z(handler, { token: "tok-a", telo });
+  provera("knjiga koja već ima koricu se ne menja: 409", o.status === 409 && o.telo.greska.kod === "vec_ima_koricu" && mreza.length === 0 && nista(), o.telo);
+
+  telo = priprema({ isbn: "978-86-521-3000-9", red: { isbn: "9788652126033" } });
+  o = await z(handler, { token: "tok-a", telo });
+  provera("stranica druge knjige (drugi ISBN): 422, slika se ne preuzima", o.status === 422 && o.telo.greska.kod === "druga_knjiga" && mreza.length === 1 && nista(), o.telo);
+  telo = priprema({ slika: "https://evil.example/k.jpg" });
+  o = await z(handler, { token: "tok-a", telo });
+  provera("slika sa stranice koja je na tuđem domenu se ne preuzima", o.status === 422 && o.telo.greska.kod === "domen_nije_dozvoljen" && mreza.length === 1 && nista(), o.telo);
+
+  telo = priprema();
+  stanje.brojac.set(kljucB(A.id, "korica-clana"), 10);
+  o = await z(handler, { token: "tok-a", telo });
+  provera("posle 10 na sat: 429, bez čitanja", o.status === 429 && mreza.length === 0 && nista(), o.telo);
+
+  const kod = citajIzvor("api/korica-clana.js") + citajIzvor("api/_lib/sacuvaj-koricu.js");
+  provera("upis je uslovljen da knjiga nema koricu (nikad zamena), a lista domena slike je zadata", kod.includes("samoAkoNema: true") && kod.includes("lista: domeni") && kod.includes('upit.is("korice_url", null)'));
+  const klijent = citajIzvor("src/lib/knjige.js") + citajIzvor("src/components/RezultatKnjige.jsx");
+  provera("klijent traži koricu samo za novu knjigu, šalje samo adresu stranice, a greška ne poništava dodavanje", klijent.includes("if (nova && knjiga.koricaSa)") && klijent.includes('pozoviApi("/api/korica-clana", { knjigaId, stranica })') && klijent.includes("domeniKoriceZaStranicu(knjiga.url)"));
+}
+
 faza("15. Dijagnostika iz-linka: samo bibliotekar i administrator, bez celog HTML-a");
 {
   const { readFileSync } = await import("node:fs");
@@ -2396,7 +2462,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       const appPravila = citaj("src/App.jsx");
       provera("ruta /pravila je javna: van ZasticenaRuta (vidi se i pre prijave), a link ka njoj je na prijavi i na profilu", appPravila.indexOf('path="/pravila"') > -1 && appPravila.indexOf('path="/pravila"') < appPravila.indexOf("<ZasticenaRuta />") && citaj("src/pages/Prijava.jsx").includes('to="/pravila"') && citaj("src/pages/Profil.jsx").includes('to="/pravila"') && citaj("src/pages/Prijava.jsx").includes("tekst.pravila.link"));
       const kodPravila = bezKom(citaj("src/pages/Pravila.jsx"));
-      provera("ekran Pravila: sav tekst iz tekst.js, dugme najmanje 44 px, bez localStorage, hex boja i ćirilice u kodu; docs/pravila.md objašnjava odakle je svaka tvrdnja", kodPravila.includes("T.odeljci.map") && kodPravila.includes("min-h-11") && !/localStorage|sessionStorage/.test(kodPravila) && !/#[0-9a-fA-F]{3,8}\b/.test(kodPravila) && !/[Ѐ-ӿ]/.test(kodPravila) && /nacrt/i.test(citaj("docs/pravila.md")));
+      provera("ekran Pravila: sav tekst iz tekst.js, dugme najmanje 44 px, bez localStorage, hex boja i ćirilice u kodu; docs/pravila.md objašnjava odakle je svaka tvrdnja", kodPravila.includes("T.odeljci.map") && kodPravila.includes("<DugmeNazad") && /nazad: "[^"]*\bmin-h-11\b/.test(citaj("src/lib/stil.js")) &&!/localStorage|sessionStorage/.test(kodPravila) && !/#[0-9a-fA-F]{3,8}\b/.test(kodPravila) && !/[Ѐ-ӿ]/.test(kodPravila) && /nacrt/i.test(citaj("docs/pravila.md")));
       // ── utisak sa pulta (korak 13) ──
       {
         const PL = await import("../src/lib/pult-logika.js");

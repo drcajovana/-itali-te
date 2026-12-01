@@ -13,15 +13,14 @@
 // Čuva se u Supabase Storage (bucket „korice", pod <id knjige>/<vreme>.<ekstenzija>), pa se u
 // knjige upisuje korice_url (naša javna adresa), korice_izvor = 'preuzeto' i korice_poreklo
 // (adresa sa koje je slika uzeta). Stara naša fotografija te knjige se briše.
+// Preuzimanje i čuvanje su u _lib/sacuvaj-koricu.js; za knjigu koju je dodao član postoji api/korica-clana.js.
 // Piše se kao service_role: dozvola je u ovoj funkciji, ne u politikama baze.
 import { ApiGreska } from "./_lib/greska.js";
-import { preuzmi, proveriUrl } from "./_lib/bezbedan-fetch.js";
+import { proveriUrl } from "./_lib/bezbedan-fetch.js";
 import { lokalnoBezBaze } from "./_lib/okruzenje.js";
-import { tipSlike } from "./_lib/slika.js";
+import { preuzmiISacuvajKoricu } from "./_lib/sacuvaj-koricu.js";
 import { granicaKorice, jeBibliotekarskaUloga, obradi, servisniKlijent, ulogaClana } from "./_lib/zajednicko.js";
-import { BUCKET_KORICE, putanjaIzAdrese, putanjaKorice } from "../src/lib/korica-slika.js";
 
-const NAJVISE_BAJTOVA = 1_500_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export default function handler(req, res) {
@@ -49,59 +48,7 @@ export default function handler(req, res) {
       }
       if (!knjiga) throw new ApiGreska(404, "knjiga_ne_postoji", "Књига не постоји.");
 
-      let slika;
-      try {
-        slika = await preuzmi(url, {
-          lista: null,
-          sirovo: true,
-          accept: "image/jpeg,image/png,image/webp",
-          // zaglavlje samo odbacuje očigledno pogrešno; pravi tip se proverava po sadržaju
-          tipovi: ["image/", "application/octet-stream", "binary/octet-stream"],
-          najviseBajtova: NAJVISE_BAJTOVA,
-        });
-      } catch (e) {
-        if (e instanceof ApiGreska && e.kod === "nije_stranica") throw new ApiGreska(422, "nije_slika", "Адреса не води до слике.");
-        if (e instanceof ApiGreska && e.kod === "prevelika_stranica") throw new ApiGreska(422, "prevelika_slika", "Слика је превелика.");
-        throw e;
-      }
-
-      const tip = tipSlike(slika.telo);
-      if (!tip) throw new ApiGreska(422, "slika_nije_podrzana", "Дозвољене су само jpeg, png и webp слике.");
-
-      const skladiste = servis.storage.from(BUCKET_KORICE);
-      const putanja = putanjaKorice(knjigaId, Date.now(), tip.mime);
-      const { error: greskaSlanja } = await skladiste.upload(putanja, slika.telo, {
-        contentType: tip.mime,
-        cacheControl: "31536000", // ime je novo pri svakoj zameni
-        upsert: false,
-      });
-      if (greskaSlanja) {
-        console.error("upis u Storage:", greskaSlanja.message);
-        throw new ApiGreska(String(greskaSlanja.statusCode) === "413" ? 422 : 502, String(greskaSlanja.statusCode) === "413" ? "prevelika_slika" : "cuvanje_slike_nije_uspelo", "Чување слике није успело.");
-      }
-
-      const koricaUrl = skladiste.getPublicUrl(putanja).data.publicUrl;
-      const { data: upisano, error: greskaUpisa } = await servis
-        .from("knjige")
-        .update({ korice_url: koricaUrl, korice_izvor: "preuzeto", korice_poreklo: url })
-        .eq("id", knjigaId)
-        .select("id")
-        .maybeSingle();
-      if (greskaUpisa || !upisano) {
-        if (greskaUpisa) console.error("upis korice u knjigu:", greskaUpisa.message);
-        await skladiste.remove([putanja]).catch((e) => console.error("uklanjanje nove slike:", e?.message));
-        throw new ApiGreska(502, "cuvanje_slike_nije_uspelo", "Чување слике није успело.");
-      }
-
-      // Stara naša slika te knjige više nije potrebna. Briše se samo ako je adresa sa NAŠEG
-      // bucket-a (tačan prefiks) i iz fascikle ove knjige; tuđa adresa se nikad ne dira.
-      const prefiks = koricaUrl.slice(0, koricaUrl.length - putanja.length);
-      const stara = putanjaIzAdrese(knjiga.korice_url, prefiks);
-      if (stara && stara !== putanja && stara.startsWith(`${knjigaId}/`)) {
-        await skladiste.remove([stara]).catch((e) => console.error("brisanje stare korice:", e?.message));
-      }
-
-      return [{ korica_url: koricaUrl, korica_poreklo: url, tip: tip.mime, bajtova: slika.telo.length }];
+      return [await preuzmiISacuvajKoricu(servis, knjiga, url)];
     },
   });
 }

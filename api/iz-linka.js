@@ -5,7 +5,7 @@
 // iz kog izvora je pročitano svako polje i svi kandidati za koricu (sirova vrednost, adresa posle
 // dopune prema konačnoj adresi stranice, ishod i razlog). Bez HTML-a i bez ičeg tajnog.
 // `korica` je samo PREDLOG adrese slike (JSON-LD image ili og:image), ili null. Slika se ne
-// preuzima ovde; to radi api/korica-iz-linka.js na zahtev bibliotekara. Opis se ne čita.
+// preuzima ovde; to radi api/korica-iz-linka.js (bibliotekar) ili api/korica-clana.js (član, samo svoja nova knjiga). Opis se ne čita.
 //
 // Čita jednu stranicu koju je član sam zalepio (kao pregled linka), uz keš po
 // adresi i ograničenje zahteva na sat: 30 za čitaoce, 200 za bibliotekare i
@@ -13,13 +13,9 @@
 // Ovo nije skidanje kataloga: jedna stranica po adresi koju je korisnik zalepio.
 import { ApiGreska } from "./_lib/greska.js";
 import { proveriUrl } from "./_lib/bezbedan-fetch.js";
-import { izKesa, kljucKesa, uKes } from "./_lib/kes.js";
+import { izKesa, KES_VERZIJA, kljucKesa, uKes } from "./_lib/kes.js";
 import { izvuciIzLinka } from "./_lib/parser-knjige.js";
 import { granicaIzLinka, jeBibliotekarskaUloga, obradi } from "./_lib/zajednicko.js";
-
-// Verzija oblika keširanog odgovora: stariji zapisi (bez dijagnostike i bez korice sa API-ja) se
-// ne koriste, nego se stranica čita iznova.
-const KES_VERZIJA = 2;
 
 // Dijagnostika (iz kog izvora je pročitano svako polje i svi kandidati za koricu) ide SAMO
 // bibliotekarima i administratorima; uloga je pročitana na serveru. Nikad ceo HTML.

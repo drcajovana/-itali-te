@@ -161,7 +161,7 @@ export default function StanjePolice({ knjiga }) {
         )}
 
         {red && !uklanjanje && (
-          <button type="button" disabled={zauzet} onClick={() => setUklanjanje(true)} className={stil.tiho}>
+          <button type="button" disabled={zauzet} onClick={() => setUklanjanje(true)} className={stil.providno}>
             {T.ukloni}
           </button>
         )}

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { porukaGreske } from "../lib/api.js";
+import { domeniKoriceZaStranicu } from "../lib/korice-od-clana.js";
 import { urediPotvrdu } from "../lib/red-knjige.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -52,15 +53,18 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
   const [dodato, setDodato] = useState(false); // knjiga je već na polici: kartica pokazuje to, a dugme postaje „Promeni stanje"
   const [forma, setForma] = useState(null); // otvorena forma za potvrdu: { naslov, autor, izdavac, godina, isbn }
   const [greskaForme, setGreskaForme] = useState(null);
+  const [saKoricom, setSaKoricom] = useState(true);
+  // korica se nudi samo za link sa sajta sa kog je dozvoljeno preuzimanje, i kad stranica ima sliku
+  const nudiKoricu = knjiga.izvor === "link" && Boolean(knjiga.korica) && Boolean(domeniKoriceZaStranicu(knjiga.url));
 
   async function upisi(zaDodavanje) {
     setSaljem(true);
     setIshod(null);
     try {
-      await onDodaj(zaDodavanje, status);
+      const r = await onDodaj(zaDodavanje, status);
       setForma(null);
       setDodato(true);
-      setIshod({ poruka: T.polica.dodato });
+      setIshod({ poruka: r?.korica === "nije" ? T.polica.dodatoBezKorice : T.polica.dodato });
     } catch (e) {
       console.error("dodavanje na policu:", e);
       setIshod({ poruka: e?.kod ? porukaGreske(e) : T.polica.nijeDodato, greska: true });
@@ -92,8 +96,8 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
       return setGreskaForme(T.potvrda.greske[kljuc] ?? T.potvrda.greske.predugo);
     }
     setGreskaForme(null);
-    // Šalje se samo potvrđeno (red-knjige.js): nikad opis ni korica.
-    return upisi({ podaci: r.podaci });
+    // Šalje se samo potvrđeno (red-knjige.js): u red knjige nikad opis ni korica. Koricu posle upisa preuzima server, sa te stranice.
+    return upisi({ podaci: r.podaci, koricaSa: nudiKoricu && saKoricom ? knjiga.url : null });
   }
 
   const promeni = (ime) => (e) => setForma((f) => ({ ...f, [ime]: e.target.value }));
@@ -180,6 +184,12 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
                 />
               </div>
             ))}
+            {nudiKoricu && (
+              <label className="flex min-h-11 items-center gap-3 text-base font-medium">
+                <input type="checkbox" checked={saKoricom} onChange={(e) => setSaKoricom(e.target.checked)} className="size-5 accent-bordo" />
+                {T.potvrda.koricaKvacica}
+              </label>
+            )}
             <IzborStanja status={status} onPromena={setStatus} />
             {greskaForme && (
               <p role="alert" className="text-base font-medium text-bordo">

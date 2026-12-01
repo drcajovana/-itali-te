@@ -127,6 +127,9 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 
 ## Korice i ISBN
 
+- **Odluka vlasnice (2026-12-01): korica se preuzima i kad knjigu sa linka doda ČLAN** (`api/korica-clana.js`, kvačica na formi za potvrdu). Granice koje se ne
+  oslabljuju: samo sajtovi iz `src/lib/korice-od-clana.js` (oni sa kojih biblioteka već uzima korice), član šalje samo adresu stranice (sliku bira server),
+  samo za knjigu koju je on sam dodao i koja nema koricu (nikad zamena), ISBN stranice mora da se slaže, 10 na sat, greška ne poništava dodavanje.
 - **Slika korice se prikazuje samo iz NAŠEG Storage-a** (bucket `korice`, migracije 0013 i 0014);
   nikad se ne učitava sa tuđeg servera (nema hotlinka). Dva izvora: fotografija koju bibliotekar
   snimi (`korice_izvor = 'fotografija'`) i slika preuzeta sa linka (`'preuzeto'`, uz

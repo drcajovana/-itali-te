@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import DugmeNazad from "../components/DugmeNazad.jsx";
 import Korica from "../components/Korica.jsx";
 import PreporuciCitaocu from "../components/PreporuciCitaocu.jsx";
 import StanjePolice from "../components/StanjePolice.jsx";
@@ -27,11 +28,7 @@ function Red({ naziv, children }) {
 function Nazad() {
   const navigate = useNavigate();
   const lokacija = useLocation();
-  return (
-    <button type="button" onClick={() => (lokacija.key === "default" ? navigate("/") : navigate(-1))} className="inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-bordo underline">
-      {T.nazad}
-    </button>
-  );
+  return <DugmeNazad natpis={T.nazad} onClick={() => (lokacija.key === "default" ? navigate("/") : navigate(-1))} />;
 }
 
 function KnjigaSadrzaj({ id }) {
@@ -89,7 +86,7 @@ function KnjigaSadrzaj({ id }) {
       <Nazad />
 
       {/* zaglavlje: korica, naslov, autor, izdavač, prosečna ocena (prototip: .list-vrh) */}
-      <div className="mt-1 flex gap-[15px]">
+      <div className="mt-4 flex gap-[15px]">
         <Korica knjiga={knjiga} autor={knjiga.autor} velicina="velika" />
         <div className="min-w-0 flex-1">
           <h1 className="font-naslov text-[21px] font-bold leading-[1.18] tracking-[-0.025em]">{knjiga.naslov}</h1>

@@ -48,6 +48,11 @@ export function granicaKorice(uloga) {
   return { kanta: KANTA_KORICA, najvise: NAJVISE_KORICA };
 }
 
+// Korica uz knjigu koju je član sam dodao sa linka (api/korica-clana.js): svoja kanta, 10 na sat po članu, za sve uloge.
+export const KANTA_KORICA_CLANA = "korica-clana";
+export const NAJVISE_KORICA_CLANA = 10;
+export const granicaKoriceClana = () => ({ kanta: KANTA_KORICA_CLANA, najvise: NAJVISE_KORICA_CLANA });
+
 // Članovi: pravljenje naloga i novi PIN (samo osoblje). Jedna kanta za obe funkcije, 60 na sat po
 // korisniku; kad se potroši, ni jedna ne radi. Ostali dobijaju 403 pre ograničenja.
 export const KANTA_CLANOVI = "clanovi:bibliotekar";

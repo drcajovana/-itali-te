@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import DugmeNazad from "../components/DugmeNazad.jsx";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -12,10 +13,8 @@ export default function Pravila() {
 
   return (
     <main className="mx-auto w-full max-w-[520px] px-5 pb-12 pt-6">
-      <button type="button" onClick={nazad} className="inline-flex min-h-11 items-center text-sm font-semibold text-bordo underline">
-        {T.nazad}
-      </button>
-      <h1 className={`${stil.naslov} mt-2`}>{T.naslov}</h1>
+      <DugmeNazad natpis={T.nazad} onClick={nazad} />
+      <h1 className={`${stil.naslov} mt-4`}>{T.naslov}</h1>
       <p className={stil.uvod}>{T.uvod}</p>
 
       {T.odeljci.map((o) => (

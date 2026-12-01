@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import Avatar from "../components/Avatar.jsx";
+import DugmeNazad from "../components/DugmeNazad.jsx";
 import Korica from "../components/Korica.jsx";
 import PreporuciKnjigu from "../components/PreporuciKnjigu.jsx";
 import UtisakCitaoca from "../components/UtisakCitaoca.jsx";
@@ -126,11 +127,7 @@ function Profil({ id }) {
 
   if (stanje.ucitava) return <p className="pt-2 text-base text-mastilo-2">{T.ucitava}</p>;
 
-  const nazad = (
-    <Link to="/citaoci" className="inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-bordo underline">
-      {T.nazad}
-    </Link>
-  );
+  const nazad = <DugmeNazad natpis={T.nazad} to="/citaoci" />;
 
   if (stanje.greska) {
     return (
@@ -159,7 +156,7 @@ function Profil({ id }) {
   return (
     <>
       {nazad}
-      <div className="mt-2 flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-3">
         <Avatar id={id} nadimak={veza.nadimak} slika={veza.slika} velika />
         <h1 className={`${stil.naslov} min-w-0 break-words`}>{nadimak}</h1>
       </div>

@@ -19,6 +19,9 @@ export function kljucKesa(urlStr) {
   return u.href.slice(0, 2000);
 }
 
+// Verzija oblika keširanog odgovora za linkove: stariji zapisi (bez dijagnostike i bez korice sa API-ja) se ne koriste.
+export const KES_VERZIJA = 2;
+
 export async function izKesa(kljuc) {
   if (lokalnoBezBaze()) return null;
   try {
