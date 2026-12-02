@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import DugmeDokumenta from "../components/DugmeDokumenta.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import Korica from "../components/Korica.jsx";
 import PlocicaKnjige from "../components/PlocicaKnjige.jsx";
@@ -168,13 +167,6 @@ export default function Pocetna() {
             )}
           </div>
         </>
-      )}
-
-      {!ucitava && (
-        <div className="mt-8 space-y-3">
-          <DugmeDokumenta to="/uputstvo" natpis={tekst.uputstvo.link} />
-          <DugmeDokumenta to="/pravila" natpis={tekst.pravila.link} />
-        </div>
       )}
     </>
   );

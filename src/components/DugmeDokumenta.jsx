@@ -6,7 +6,7 @@ const IKONE = {
   "/pravila": <path d="M12 3.5l7 2.8v5c0 4.4-3 7.6-7 9.2-4-1.6-7-4.8-7-9.2v-5zM8.8 12l2.2 2.2 4.2-4.4" />,
 };
 
-// Veliko dugme ka uputstvu ili pravilima (prijava i polica).
+// Veliko dugme ka uputstvu ili pravilima (prijava i profil).
 export default function DugmeDokumenta({ to, natpis }) {
   return (
     <Link to={to} className="flex min-h-16 items-center gap-3 rounded-velik border border-linija bg-povrsina px-4 py-3 text-[14.5px] font-semibold leading-snug text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.985]">
