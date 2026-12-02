@@ -319,8 +319,8 @@ upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat)
 Pročitano, Želim): mišem odmah, prstom posle zadržavanja od 250 ms (da se stranica i dalje skroluje), a tastatura i dugmići za jedno mesto rade bez
 prevlačenja (`RedosledPolice.jsx`, paketi `@dnd-kit`, jedini izuzetak od pravila o zavisnostima; `test:api` ga drži u spisku). `polica.redosled` (1..n) čuva
 samo vlasnik; knjige bez redosleda (nove) idu prve, najnovije gore (`uporediRedove`), a promena stanja vraća redosled na null (okidač). Upisuju se samo redovi
-čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Isti poredak vide i povezani čitaoci
-na profilu (isti `grupisiPolicu`).
+čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Povezani čitaoci ga NE vide: profil čitaoca
+slaže policu po vremenu izmene (`grupisiPolicu(..., { rucniRedosled: false })`), kao i pre 0033.
 
 ## Utisak sa pulta (/bibliotekar/utisak)
 

@@ -80,12 +80,18 @@ export function uporediRedove(a, b) {
   if (x == null && y != null) return -1;
   if (x != null && y == null) return 1;
   if (x != null && y != null && x !== y) return x - y;
+  return uporediPoVremenu(a, b);
+}
+
+// Po vremenu izmene, najskorije prvo: poredak koji vide drugi (povezani čitaoci); ručni redosled je samo za vlasnika police.
+export function uporediPoVremenu(a, b) {
   return String(b.izmenjeno ?? "").localeCompare(String(a.izmenjeno ?? ""));
 }
 
-export function grupisiPolicu(redovi) {
+// `rucniRedosled: false` ignoriše redosled koji je vlasnik odredio (tuđa polica na profilu čitaoca).
+export function grupisiPolicu(redovi, { rucniRedosled = true } = {}) {
   const grupe = { citam: [], procitano: [], zelim: [] };
-  for (const r of [...(redovi ?? [])].sort(uporediRedove)) if (grupe[r.status]) grupe[r.status].push(r);
+  for (const r of [...(redovi ?? [])].sort(rucniRedosled ? uporediRedove : uporediPoVremenu)) if (grupe[r.status]) grupe[r.status].push(r);
   return grupe;
 }
 

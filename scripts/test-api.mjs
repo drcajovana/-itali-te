@@ -1774,6 +1774,7 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
       { id: "r", status: "citam", redosled: 3, izmenjeno: "2026-10-10T10:00:00Z" },
     ];
     provera("redosled: nove knjige (bez redosleda) prve, najnovije gore, pa ručni redosled po broju, bez obzira na vreme izmene", L.grupisiPolicu(sRedosledom).citam.map((x) => x.id).join() === "n2,n1,q,p,r");
+    provera("tuđa polica (rucniRedosled: false): redosled vlasnika se ignoriše, najskorije izmenjeno prvo", L.grupisiPolicu(sRedosledom, { rucniRedosled: false }).citam.map((x) => x.id).join() === "r,p,n2,n1,q" && citajIzvor("src/pages/CitalacProfil.jsx").includes("rucniRedosled: false"));
     provera("premesti: pomera element, ne menja ulazni niz, a nevažeća mesta vraćaju isti niz", (() => {
       const a = ["a", "b", "c", "d"];
       return L.premesti(a, 0, 2).join() === "b,c,a,d" && L.premesti(a, 3, 0).join() === "d,a,b,c" && a.join() === "a,b,c,d" && L.premesti(a, 1, 9) === a && L.premesti(a, -1, 0) === a && L.premesti(a, 1.5, 0) === a;
