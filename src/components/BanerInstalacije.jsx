@@ -27,7 +27,8 @@ export default function BanerInstalacije() {
           <img src="/znak.svg" alt="" className="size-10 flex-none" />
           <div className="min-w-0 flex-1">
             <p className="font-naslov text-[15px] font-bold leading-tight">{T.naslov}</p>
-            <p className="mt-1 text-[13px] leading-snug text-mastilo-2">{nacin === "uputstvo" ? T.ios : nacin === "pregledac" ? T.pregledac : T.opis}</p>
+            {/* uz dugme je dovoljan naslov; bez dugmeta (iPhone, pregledač unutar aplikacije) stoji šta da se uradi */}
+            {nacin !== "dugme" && <p className="mt-1 text-[13px] leading-snug text-mastilo-2">{nacin === "pregledac" ? T.pregledac : T.ios}</p>}
           </div>
         </div>
         <div className="mt-2 flex justify-end gap-2">

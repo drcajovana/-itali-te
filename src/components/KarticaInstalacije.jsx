@@ -26,12 +26,9 @@ export default function KarticaInstalacije() {
     <section className={`${stil.karta} mt-5 space-y-3`} aria-label={T.naslov}>
       <h2 className="font-naslov text-[17px] font-bold">{nacin === "uputstvo" ? T.iosNaslov : T.naslov}</h2>
       {nacin === "dugme" && (
-        <>
-          <p className="text-sm text-mastilo-2">{T.opis}</p>
-          <button type="button" onClick={klik} className={stil.veliko}>
-            {T.dugme}
-          </button>
-        </>
+        <button type="button" onClick={klik} className={stil.veliko}>
+          {T.dugme}
+        </button>
       )}
       {nacin === "uputstvo" && <p className="text-sm text-mastilo-2">{T.ios}</p>}
       {odbijeno && (

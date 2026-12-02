@@ -9,10 +9,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     {
-      // Naslov stranice dolazi iz src/lib/tekst.js, ne iz index.html.
+      // Naslov stranice i opis za pregled linka dolaze iz src/lib/tekst.js, ne iz index.html.
       name: "tekst-u-html",
       transformIndexHtml: (html) =>
-        html.replaceAll("%NAZIV%", tekst.aplikacija.naziv),
+        html.replaceAll("%NAZIV%", tekst.aplikacija.naziv).replaceAll("%OPIS%", tekst.aplikacija.opis),
     },
     VitePWA({
       // „prompt": nova verzija čeka dok korisnik ne dodirne dugme na traci (src/lib/pwa.js), umesto da se
@@ -43,6 +43,7 @@ export default defineConfig({
         // koji traže podatke tada pokazuju poruku o vezi (TrakeLjuske i greške ekrana). Nikakvog runtimeCaching-a
         // nema: Supabase i /api pozivi uvek idu na mrežu, a POST ne hvata nijedna ruta.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
+        globIgnores: ["og.png"], // slika za pregled linka: čitaju je samo druge aplikacije
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],
