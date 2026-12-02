@@ -1589,7 +1589,7 @@ faza("14. Korica sa linka (api/korica-iz-linka.js): samo bibliotekar, slika se p
     const kod = readFileSync(new URL("../api/korica-iz-linka.js", import.meta.url), "utf8") + readFileSync(new URL("../api/_lib/slika.js", import.meta.url), "utf8");
     provera("korica-iz-linka ne menja veličinu slike na serveru i ne koristi biblioteke za slike", !/sharp|jimp|canvas|imagemagick|gm\(|resize/i.test(kod.replace(/\/\/.*$/gm, "")));
     const paket = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
+    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) i tri paketa @dnd-kit za prevlačenje knjiga na polici (0033)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
     const sql14 = readFileSync(new URL("../supabase/migrations/0014_korice_preuzeto.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "");
     provera("migracija 0014: kolona korice_poreklo, izvor 'preuzeto', bucket 1.5 MB (1572864), okidač prati korice_poreklo",
       /add column if not exists korice_poreklo text/.test(sql14) && /'preuzeto'\)\)/.test(sql14) && /1572864/.test(sql14) && /update of korice_url, korice_izvor, korice_poreklo/.test(sql14));
@@ -1604,6 +1604,10 @@ faza("14b. Korica uz knjigu koju je dodao član (api/korica-clana.js)");
   const handler = (await import("../api/korica-clana.js")).default;
   const KC = await import("../src/lib/korice-od-clana.js");
   const { DOZVOLJENI_DOMENI } = await import("../api/_lib/bela-lista.js");
+  const { IZDAVACI } = await import("../src/lib/korice-izdavaci.js");
+  const domeniIzdavaca = new Set(Object.values(IZDAVACI).flatMap((i) => [i.domen, ...(i.straniceDomeni ?? [])].filter(Boolean)));
+  const izvanIzdavaca = Object.keys(KC.KORICE_OD_CLANA).filter((d) => !domeniIzdavaca.has(d));
+  provera("sajtovi za koricu od člana su samo oni sa kojih biblioteka već uzima korice (IZDAVACI); uklonjen izdavač mora da ode i odavde", izvanIzdavaca.length === 0, izvanIzdavaca);
   provera("sajtovi za koricu od člana su podskup liste za čitanje linkova; carobnaknjiga.rs nije među njima", Object.keys(KC.KORICE_OD_CLANA).every((d) => DOZVOLJENI_DOMENI.includes(d)) && KC.domeniKoriceZaStranicu("https://carobnaknjiga.rs/x") === null && KC.domeniKoriceZaStranicu("http://laguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://zlaguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://www.laguna.rs/x").join() === "laguna.rs,laguna.oozmi-cdn.com");
 
   const A = CLANOVI["tok-a"];
@@ -1660,7 +1664,7 @@ faza("14b. Korica uz knjigu koju je dodao član (api/korica-clana.js)");
   const kod = citajIzvor("api/korica-clana.js") + citajIzvor("api/_lib/sacuvaj-koricu.js");
   provera("upis je uslovljen da knjiga nema koricu (nikad zamena), a lista domena slike je zadata", kod.includes("samoAkoNema: true") && kod.includes("lista: domeni") && kod.includes('upit.is("korice_url", null)'));
   const klijent = citajIzvor("src/lib/knjige.js") + citajIzvor("src/components/RezultatKnjige.jsx");
-  provera("klijent traži koricu samo za novu knjigu, šalje samo adresu stranice, a greška ne poništava dodavanje", klijent.includes("if (nova && knjiga.koricaSa)") && klijent.includes('pozoviApi("/api/korica-clana", { knjigaId, stranica })') && klijent.includes("domeniKoriceZaStranicu(knjiga.url)"));
+  provera("klijent traži koricu samo za novu knjigu, šalje samo adresu stranice, a greška ne poništava dodavanje i ne blokira polica", klijent.includes("if (nova && knjiga.koricaSa)") && klijent.includes("koricaObecanje") && klijent.includes("await r.koricaObecanje") && klijent.includes('pozoviApi("/api/korica-clana", { knjigaId, stranica })') && klijent.includes("domeniKoriceZaStranicu(knjiga.url)"));
 }
 
 faza("15. Dijagnostika iz-linka: samo bibliotekar i administrator, bez celog HTML-a");
@@ -1761,6 +1765,28 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
     const g = L.grupisiPolicu(redovi);
     provera("grupisanje: tri stanja, najskorije izmenjeno prvo, nepoznato stanje se ne prikazuje", g.citam.map((x) => x.id).join() === "c,b" && g.zelim.map((x) => x.id).join() === "a" && g.procitano.map((x) => x.id).join() === "d", g);
     provera("grupisanje prazne police daje tri prazna niza", JSON.stringify(L.grupisiPolicu([])) === JSON.stringify({ citam: [], procitano: [], zelim: [] }) && JSON.stringify(L.grupisiPolicu(undefined)) === JSON.stringify({ citam: [], procitano: [], zelim: [] }));
+    // redosled koji čitalac određuje (0033)
+    const sRedosledom = [
+      { id: "p", status: "citam", redosled: 2, izmenjeno: "2026-10-09T10:00:00Z" },
+      { id: "q", status: "citam", redosled: 1, izmenjeno: "2026-10-01T10:00:00Z" },
+      { id: "n1", status: "citam", redosled: null, izmenjeno: "2026-10-02T10:00:00Z" },
+      { id: "n2", status: "citam", izmenjeno: "2026-10-04T10:00:00Z" },
+      { id: "r", status: "citam", redosled: 3, izmenjeno: "2026-10-10T10:00:00Z" },
+    ];
+    provera("redosled: nove knjige (bez redosleda) prve, najnovije gore, pa ručni redosled po broju, bez obzira na vreme izmene", L.grupisiPolicu(sRedosledom).citam.map((x) => x.id).join() === "n2,n1,q,p,r");
+    provera("tuđa polica (rucniRedosled: false): redosled vlasnika se ignoriše, najskorije izmenjeno prvo", L.grupisiPolicu(sRedosledom, { rucniRedosled: false }).citam.map((x) => x.id).join() === "r,p,n2,n1,q" && citajIzvor("src/pages/CitalacProfil.jsx").includes("rucniRedosled: false"));
+    provera("premesti: pomera element, ne menja ulazni niz, a nevažeća mesta vraćaju isti niz", (() => {
+      const a = ["a", "b", "c", "d"];
+      return L.premesti(a, 0, 2).join() === "b,c,a,d" && L.premesti(a, 3, 0).join() === "d,a,b,c" && a.join() === "a,b,c,d" && L.premesti(a, 1, 9) === a && L.premesti(a, -1, 0) === a && L.premesti(a, 1.5, 0) === a;
+    })());
+    provera("promeneRedosleda: upisuju se samo redovi čije se mesto promenilo (1..n)", (() => {
+      const p = L.promeneRedosleda([{ id: "x", redosled: 1 }, { id: "y", redosled: 3 }, { id: "z", redosled: null }]);
+      return JSON.stringify(p) === JSON.stringify([{ id: "y", redosled: 2 }, { id: "z", redosled: 3 }]) && L.promeneRedosleda([{ id: "x", redosled: 1 }, { id: "y", redosled: 2 }]).length === 0;
+    })());
+    {
+      const kod = citajIzvor("src/lib/polica.js");
+      provera("upis redosleda menja samo kolonu redosled i traži bar jedan upisan red", kod.includes('.update({ redosled: p.redosled })') && kod.includes("redosled nije upisan"));
+    }
     provera("podrazumevana kartica: prva neprazna (Čitam, Želim, Pročitano)", L.podrazumevanaKartica(g) === "citam" && L.podrazumevanaKartica({ citam: [], zelim: [1], procitano: [1] }) === "zelim" && L.podrazumevanaKartica({ citam: [], zelim: [], procitano: [1] }) === "procitano" && L.podrazumevanaKartica({ citam: [], zelim: [], procitano: [] }) === "citam");
   }
 
@@ -2617,7 +2643,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
         const PKL = await import("../src/lib/pregled-knjiga-logika.js");
         provera("izmena ISBN-a u postojeći: greška 23505 postaje poruka „Друга књига већ има овај ISBN”, a ostale greške se ne menjaju", PKL.kljucGreskeIzmene({ code: "23505" }) === "isbn_zauzet" && PKL.kljucGreskeIzmene({ code: "42501" }) === "nema_dozvole" && PKL.kljucGreskeIzmene(new Error("x")) === "opste" && typeof TK.pregledKnjiga.izmena.greske.isbn_zauzet === "string");
         const kodKnjige = bezKom(citaj("src/lib/knjige.js"));
-        provera("upis člana: pri istovremenom unosu istog ISBN-a (23505) uzima se već upisana knjiga umesto greške", /error\.code === "23505" && podaci\.isbn/.test(kodKnjige) && /return \{ id: ista\.id, uFondu: ista\.u_fondu \}/.test(kodKnjige));
+        provera("upis člana: pri istovremenom unosu istog ISBN-a (23505) uzima se već upisana knjiga umesto greške", /error\.code === "23505" && podaci\.isbn/.test(kodKnjige) && /return \{ id: ista\.id, uFondu: ista\.u_fondu, nova: false \}/.test(kodKnjige));
         const kodUnos = bezKom(citaj("src/pages/BibliotekarUnos.jsx"));
         provera("unos bibliotekara: 23505 pokazuje postojeći zapis sa istim ISBN-om (ili poruku „већ постоји”), ne opštu grešku", /err\?\.code === "23505" && u\.podaci\.isbn/.test(kodUnos) && /T\.greskeKartice\.isbn_postoji/.test(kodUnos) && typeof TK.unos.greskeKartice.isbn_postoji === "string");
         const kodKartice = bezKom(citaj("src/components/KarticaUnosa.jsx"));

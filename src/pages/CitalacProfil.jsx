@@ -149,7 +149,7 @@ function Profil({ id }) {
     );
   }
 
-  const grupe = grupisiPolicu(stanje.polica);
+  const grupe = grupisiPolicu(stanje.polica, { rucniRedosled: false }); // tuđ redosled se ne prikazuje: po vremenu, kao i ranije
   const ocene = ocenePoKnjizi(stanje.utisci);
   const utisci = utisciSaKnjigama(stanje.utisci, stanje.knjige);
 

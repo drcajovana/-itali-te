@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Skeleton from "../components/Skeleton.jsx";
 import Korica from "../components/Korica.jsx";
 import PlocicaKnjige from "../components/PlocicaKnjige.jsx";
+import RedosledPolice from "../components/RedosledPolice.jsx";
 import TrakaNapretka from "../components/TrakaNapretka.jsx";
 import { useAuth } from "../lib/auth-context.js";
-import { dobaDana, grupisiPolicu, oblikBroja, podrazumevanaKartica, prikazaniNapredak } from "../lib/polica-logika.js";
-import { ucitajPolicu } from "../lib/polica.js";
+import { dobaDana, grupisiPolicu, oblikBroja, podrazumevanaKartica, prikazaniNapredak, promeneRedosleda } from "../lib/polica-logika.js";
+import { postaviRedosled, ucitajPolicu } from "../lib/polica.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -21,6 +22,9 @@ export default function Pocetna() {
   const [stanje, setStanje] = useState({ ucitava: true, redovi: [], greska: false });
   const [pokusaj, setPokusaj] = useState(0);
   const [izabrana, setIzabrana] = useState(null);
+  const [uredjuje, setUredjuje] = useState(false); // režim promene redosleda knjiga
+  const [greskaRedosleda, setGreskaRedosleda] = useState(false);
+  const upisi = useRef(Promise.resolve()); // upisi redosleda idu jedan za drugim, da stariji ne pregazi noviji
 
   useEffect(() => {
     let otkazano = false;
@@ -40,6 +44,22 @@ export default function Pocetna() {
   const kartica = izabrana ?? podrazumevanaKartica(grupe);
   const ime = clan.nadimak || String(clan.ime ?? "").split(/\s+/)[0];
   const uToku = grupe.citam.length;
+
+  // Novi poredak jedne grupe: odmah se vidi na ekranu, pa se upisuje. Ako upis ne uspe, polica se ponovo učita iz baze.
+  function promeniPoredak(poredak) {
+    const promene = promeneRedosleda(poredak);
+    if (!promene.length) return;
+    const mesta = new Map(promene.map((p) => [p.id, p.redosled]));
+    setGreskaRedosleda(false);
+    setStanje((s) => ({ ...s, redovi: s.redovi.map((r) => (mesta.has(r.id) ? { ...r, redosled: mesta.get(r.id) } : r)) }));
+    upisi.current = upisi.current
+      .then(() => postaviRedosled(promene))
+      .catch((e) => {
+        console.error("upis redosleda:", e);
+        setGreskaRedosleda(true);
+        setPokusaj((n) => n + 1);
+      });
+  }
 
   return (
     <>
@@ -125,8 +145,23 @@ export default function Pocetna() {
           </div>
 
           <div role="tabpanel" id="polica-mreza" aria-labelledby={`kartica-${kartica}`}>
+            {grupe[kartica].length > 1 && (
+              <div className="mb-3">
+                <button type="button" onClick={() => setUredjuje((v) => !v)} aria-pressed={uredjuje} className={`min-h-11 rounded-full px-5 text-sm font-medium transition active:scale-[.97] ${uredjuje ? "bg-bordo text-white" : "bg-povrsina text-bordo shadow-senka"}`}>
+                  {uredjuje ? T.redosled.gotovo : T.redosled.dugme}
+                </button>
+                {uredjuje && <p className="mt-2 text-[13px] text-mastilo-2">{T.redosled.uputstvo}</p>}
+              </div>
+            )}
+            {greskaRedosleda && (
+              <p role="alert" className="mb-3 text-base font-medium text-bordo">
+                {T.redosled.greska}
+              </p>
+            )}
             {grupe[kartica].length === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-mastilo-2">{T.prazneKartice[kartica]}</p>
+            ) : uredjuje && grupe[kartica].length > 1 ? (
+              <RedosledPolice redovi={grupe[kartica]} onPoredak={promeniPoredak} />
             ) : (
               <ul className="grid grid-cols-3 gap-x-[13px] gap-y-4 pb-2 md:grid-cols-5">
                 {grupe[kartica].map((r) => (

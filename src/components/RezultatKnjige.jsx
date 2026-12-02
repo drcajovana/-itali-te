@@ -64,7 +64,16 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
       const r = await onDodaj(zaDodavanje, status);
       setForma(null);
       setDodato(true);
-      setIshod({ poruka: r?.korica === "nije" ? T.polica.dodatoBezKorice : T.polica.dodato });
+      setIshod({ poruka: r?.koricaObecanje ? T.polica.dodatoKoricaUToku : r?.korica === "postoji" ? T.polica.dodatoKoricaPostoji : T.polica.dodato });
+      setSaljem(false);
+      // polica je upisana; ishod korice stiže naknadno i ne blokira dugme
+      if (r?.koricaObecanje) {
+        const k = await r.koricaObecanje;
+        setIshod({
+          poruka: k.korica === "nije" ? (T.polica.dodatoBezKoricePoKodu[k.koricaGreska] ?? T.polica.dodatoBezKorice) : T.polica.dodato,
+        });
+      }
+      return;
     } catch (e) {
       console.error("dodavanje na policu:", e);
       setIshod({ poruka: e?.kod ? porukaGreske(e) : T.polica.nijeDodato, greska: true });

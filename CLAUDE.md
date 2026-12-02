@@ -163,6 +163,8 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   vidi `docs/korice-izdavaci.md`. Novi izdavač se uključuje tek po vlasničinoj potvrdi, posle provere robots.txt-a i pretrage po ISBN-u.
   **Prometej i Data Status uključeni su po potvrdi vlasnice (2026-11-24)**, njihovi domeni su dodati u belu listu (migracija 0028). Crawl-delay iz robots.txt-a važi samo za sajt koji ga traži (Data Status: 10 s).
   **Geopoetika je uključena po potvrdi vlasnice (2026-11-29)**; domen slika `geopoetika.mpanel.app` je dozvoljen samo kroz `slikeDomeni` u skripti.
+- **`KORICE_OD_CLANA`** (`src/lib/korice-od-clana.js`) je zasebna, uža lista sajtova za koricu od člana; svaki njen domen mora da postoji u `IZDAVACI`
+  (`src/lib/korice-izdavaci.js`), što proverava `test:api` (faza 14b). Izdavač koji se ukloni iz `IZDAVACI` uklanja se i odavde.
 - **Ne dodavati domene izdavača** u listu za korice. `knjige.korice_url`: samo https, do 500
   znakova, samo domeni sa liste (`DOZVOLJENI_DOMENI_KORICA` u `api/_lib/bela-lista.js` I
   `privatno.domeni_korica`; `npm run test:db` pada ako se razilaze). U praksi se koriste samo
@@ -312,6 +314,13 @@ kojim bi bibliotekar pisao u tuđu policu.
 
 **Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
 upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
+
+**Redosled knjiga na polici** (0033, 2026-12-02): čitalac na početnom ekranu dugmetom „Промени редослед" prevlači knjige unutar jednog stanja (Čitam,
+Pročitano, Želim): mišem odmah, prstom posle zadržavanja od 250 ms (da se stranica i dalje skroluje), a tastatura i dugmići za jedno mesto rade bez
+prevlačenja (`RedosledPolice.jsx`, paketi `@dnd-kit`, jedini izuzetak od pravila o zavisnostima; `test:api` ga drži u spisku). `polica.redosled` (1..n) čuva
+samo vlasnik; knjige bez redosleda (nove) idu prve, najnovije gore (`uporediRedove`), a promena stanja vraća redosled na null (okidač). Upisuju se samo redovi
+čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Povezani čitaoci ga NE vide: profil čitaoca
+slaže policu po vremenu izmene (`grupisiPolicu(..., { rucniRedosled: false })`), kao i pre 0033.
 
 ## Utisak sa pulta (/bibliotekar/utisak)
 

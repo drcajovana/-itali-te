@@ -47,7 +47,9 @@ export async function preuzmiISacuvajKoricu(servis, knjiga, url, { lista = null,
   const { data: upisano, error: greskaUpisa } = await upit.select("id").maybeSingle();
   if (greskaUpisa || !upisano) {
     if (greskaUpisa) console.error("upis korice u knjigu:", greskaUpisa.message);
-    await skladiste.remove([putanja]).catch((e) => console.error("uklanjanje nove slike:", e?.message));
+    await skladiste.remove([putanja]).catch((e) => console.error("siroče u Storage-u:", putanja, e?.message));
+    // bez greške baze, a bez upisanog reda: knjiga je u međuvremenu dobila koricu (dupli dodir, bibliotekar)
+    if (!greskaUpisa) throw new ApiGreska(409, "vec_ima_koricu", "Књига већ има корицу.");
     throw new ApiGreska(502, "cuvanje_slike_nije_uspelo", "Чување слике није успело.");
   }
 
