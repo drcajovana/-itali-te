@@ -22,7 +22,6 @@ export default function Pocetna() {
   const [stanje, setStanje] = useState({ ucitava: true, redovi: [], greska: false });
   const [pokusaj, setPokusaj] = useState(0);
   const [izabrana, setIzabrana] = useState(null);
-  const [uredjuje, setUredjuje] = useState(false); // režim promene redosleda knjiga
   const [greskaRedosleda, setGreskaRedosleda] = useState(false);
   const upisi = useRef(Promise.resolve()); // upisi redosleda idu jedan za drugim, da stariji ne pregazi noviji
 
@@ -145,14 +144,6 @@ export default function Pocetna() {
           </div>
 
           <div role="tabpanel" id="polica-mreza" aria-labelledby={`kartica-${kartica}`}>
-            {grupe[kartica].length > 1 && (
-              <div className="mb-3">
-                <button type="button" onClick={() => setUredjuje((v) => !v)} aria-pressed={uredjuje} className={`min-h-11 rounded-full px-5 text-sm font-medium transition active:scale-[.97] ${uredjuje ? "bg-bordo text-white" : "bg-povrsina text-bordo shadow-senka"}`}>
-                  {uredjuje ? T.redosled.gotovo : T.redosled.dugme}
-                </button>
-                {uredjuje && <p className="mt-2 text-[13px] text-mastilo-2">{T.redosled.uputstvo}</p>}
-              </div>
-            )}
             {greskaRedosleda && (
               <p role="alert" className="mb-3 text-base font-medium text-bordo">
                 {T.redosled.greska}
@@ -160,8 +151,11 @@ export default function Pocetna() {
             )}
             {grupe[kartica].length === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-mastilo-2">{T.prazneKartice[kartica]}</p>
-            ) : uredjuje && grupe[kartica].length > 1 ? (
-              <RedosledPolice redovi={grupe[kartica]} onPoredak={promeniPoredak} />
+            ) : grupe[kartica].length > 1 ? (
+              <>
+                <RedosledPolice redovi={grupe[kartica]} onPoredak={promeniPoredak} />
+                <p className="pb-2 text-center text-[13px] text-mastilo-2">{T.redosled.savet}</p>
+              </>
             ) : (
               <ul className="grid grid-cols-3 gap-x-[13px] gap-y-4 pb-2 md:grid-cols-5">
                 {grupe[kartica].map((r) => (
