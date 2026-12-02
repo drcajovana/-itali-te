@@ -75,31 +75,29 @@ async function nadjiIliUpisi(knjiga) {
   return { id: data.id, uFondu: data.u_fondu, nova: true };
 }
 
-// Dodavanje na policu (status: citam | procitano | zelim). Vraća { uFondu, korica }.
-// `knjiga.koricaSa` (adresa stranice): korica se traži samo za NOVU knjigu i tek posle police; njena greška ne poništava dodavanje
-// (korica: "preuzeta" | "postoji" (knjiga već postoji u bazi, korica se ne traži) | "nije" | null);
-// `koricaGreska` je kod greške servera (npr. "druga_knjiga") kad korica nije preuzeta.
+// Dodavanje na policu (status: citam | procitano | zelim). Vraća { uFondu, korica, koricaObecanje } čim je polica upisana.
+// `knjiga.koricaSa` (adresa stranice): korica se traži samo za NOVU knjigu i tek posle police; njena greška ne poništava dodavanje.
+// `korica` je "postoji" kad knjiga već postoji u bazi (korica se ne traži), inače null. `koricaObecanje` (samo kad se korica traži)
+// stiže kasnije kao { korica: "preuzeta" | "nije", koricaGreska } (kod greške servera, npr. "druga_knjiga") i nikad se ne odbija.
 export async function dodajNaPolicu(clanId, knjiga, status) {
   const { id, uFondu, nova } = await nadjiIliUpisi(knjiga);
   const { error } = await supabase
     .from("polica")
     .upsert({ clan_id: clanId, knjiga_id: id, status }, { onConflict: "clan_id,knjiga_id" });
   if (error) throw error;
-  let korica = null;
-  let koricaGreska = null;
-  if (knjiga.koricaSa && !nova) {
-    korica = "postoji";
-  } else if (nova && knjiga.koricaSa) {
-    korica = await koricaZaClana(id, knjiga.koricaSa).then(
-      () => "preuzeta",
+  const korica = knjiga.koricaSa && !nova ? "postoji" : null;
+  let koricaObecanje = null;
+  if (nova && knjiga.koricaSa) {
+    // Ne čeka se: polica je već upisana, a preuzimanje korice može da traje (stranica, slika, Storage). Obećanje se nikad ne odbija.
+    koricaObecanje = koricaZaClana(id, knjiga.koricaSa).then(
+      () => ({ korica: "preuzeta", koricaGreska: null }),
       (e) => {
         console.error("korica sa linka:", e?.kod ?? e);
-        koricaGreska = e?.kod ?? null;
-        return "nije";
+        return { korica: "nije", koricaGreska: e?.kod ?? null };
       }
     );
   }
-  return { uFondu, korica, koricaGreska };
+  return { uFondu, korica, koricaObecanje };
 }
 
 // 4. Ručni upis: naslov i autor, ništa više. Ide na policu kao „želim da pročitam";

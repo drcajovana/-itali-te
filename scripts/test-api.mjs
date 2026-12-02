@@ -1604,6 +1604,10 @@ faza("14b. Korica uz knjigu koju je dodao član (api/korica-clana.js)");
   const handler = (await import("../api/korica-clana.js")).default;
   const KC = await import("../src/lib/korice-od-clana.js");
   const { DOZVOLJENI_DOMENI } = await import("../api/_lib/bela-lista.js");
+  const { IZDAVACI } = await import("../src/lib/korice-izdavaci.js");
+  const domeniIzdavaca = new Set(Object.values(IZDAVACI).flatMap((i) => [i.domen, ...(i.straniceDomeni ?? [])].filter(Boolean)));
+  const izvanIzdavaca = Object.keys(KC.KORICE_OD_CLANA).filter((d) => !domeniIzdavaca.has(d));
+  provera("sajtovi za koricu od člana su samo oni sa kojih biblioteka već uzima korice (IZDAVACI); uklonjen izdavač mora da ode i odavde", izvanIzdavaca.length === 0, izvanIzdavaca);
   provera("sajtovi za koricu od člana su podskup liste za čitanje linkova; carobnaknjiga.rs nije među njima", Object.keys(KC.KORICE_OD_CLANA).every((d) => DOZVOLJENI_DOMENI.includes(d)) && KC.domeniKoriceZaStranicu("https://carobnaknjiga.rs/x") === null && KC.domeniKoriceZaStranicu("http://laguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://zlaguna.rs/x") === null && KC.domeniKoriceZaStranicu("https://www.laguna.rs/x").join() === "laguna.rs,laguna.oozmi-cdn.com");
 
   const A = CLANOVI["tok-a"];
@@ -1660,7 +1664,7 @@ faza("14b. Korica uz knjigu koju je dodao član (api/korica-clana.js)");
   const kod = citajIzvor("api/korica-clana.js") + citajIzvor("api/_lib/sacuvaj-koricu.js");
   provera("upis je uslovljen da knjiga nema koricu (nikad zamena), a lista domena slike je zadata", kod.includes("samoAkoNema: true") && kod.includes("lista: domeni") && kod.includes('upit.is("korice_url", null)'));
   const klijent = citajIzvor("src/lib/knjige.js") + citajIzvor("src/components/RezultatKnjige.jsx");
-  provera("klijent traži koricu samo za novu knjigu, šalje samo adresu stranice, a greška ne poništava dodavanje", klijent.includes("if (nova && knjiga.koricaSa)") && klijent.includes('pozoviApi("/api/korica-clana", { knjigaId, stranica })') && klijent.includes("domeniKoriceZaStranicu(knjiga.url)"));
+  provera("klijent traži koricu samo za novu knjigu, šalje samo adresu stranice, a greška ne poništava dodavanje i ne blokira polica", klijent.includes("if (nova && knjiga.koricaSa)") && klijent.includes("koricaObecanje") && klijent.includes("await r.koricaObecanje") && klijent.includes('pozoviApi("/api/korica-clana", { knjigaId, stranica })') && klijent.includes("domeniKoriceZaStranicu(knjiga.url)"));
 }
 
 faza("15. Dijagnostika iz-linka: samo bibliotekar i administrator, bez celog HTML-a");

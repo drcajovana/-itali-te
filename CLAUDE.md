@@ -163,6 +163,8 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   vidi `docs/korice-izdavaci.md`. Novi izdavač se uključuje tek po vlasničinoj potvrdi, posle provere robots.txt-a i pretrage po ISBN-u.
   **Prometej i Data Status uključeni su po potvrdi vlasnice (2026-11-24)**, njihovi domeni su dodati u belu listu (migracija 0028). Crawl-delay iz robots.txt-a važi samo za sajt koji ga traži (Data Status: 10 s).
   **Geopoetika je uključena po potvrdi vlasnice (2026-11-29)**; domen slika `geopoetika.mpanel.app` je dozvoljen samo kroz `slikeDomeni` u skripti.
+- **`KORICE_OD_CLANA`** (`src/lib/korice-od-clana.js`) je zasebna, uža lista sajtova za koricu od člana; svaki njen domen mora da postoji u `IZDAVACI`
+  (`src/lib/korice-izdavaci.js`), što proverava `test:api` (faza 14b). Izdavač koji se ukloni iz `IZDAVACI` uklanja se i odavde.
 - **Ne dodavati domene izdavača** u listu za korice. `knjige.korice_url`: samo https, do 500
   znakova, samo domeni sa liste (`DOZVOLJENI_DOMENI_KORICA` u `api/_lib/bela-lista.js` I
   `privatno.domeni_korica`; `npm run test:db` pada ako se razilaze). U praksi se koriste samo

@@ -728,6 +728,7 @@ const cir = {
       promeni: "Промени стање",
       dodato: "Додато на вашу полицу.",
       dodatoBezKorice: "Додато на вашу полицу. Корица није преузета.",
+      dodatoKoricaUToku: "Додато на вашу полицу. Корица се преузима…",
       dodatoKoricaPostoji: "Додато на вашу полицу. Ова књига је већ у евиденцији, па се корица није преузимала.",
       // razlog zbog kog korica nije preuzeta, po kodu greške servera; „dodatoBezKorice" je opšti slučaj
       dodatoBezKoricePoKodu: {
