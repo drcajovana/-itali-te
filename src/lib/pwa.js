@@ -6,7 +6,7 @@
 // Pravila: Service Worker ne presreće POST, a API pozivi i Supabase nikad ne idu iz keša (vite.config.js:
 // nema runtimeCaching, API putanje su van navigateFallback). Keširaju se samo statički fajlovi aplikacije.
 import { registerSW } from "virtual:pwa-register";
-import { PROVERA_VERZIJE_MS, jeBezVeze, jeIOS, jeInstalirana } from "./pwa-logika.js";
+import { PROVERA_VERZIJE_MS, jeBezVeze, jeIOS, jeInstalirana, jeTelefon, jeUgradjeniPregledac } from "./pwa-logika.js";
 
 let stanje = {
   novaVerzija: false,
@@ -14,6 +14,8 @@ let stanje = {
   imaPrompt: false,
   instalirana: false,
   ios: false,
+  telefon: false,
+  ugradjeni: false,
 };
 const slusaoci = new Set();
 let promptDogadjaj = null;
@@ -31,16 +33,19 @@ export const pretplati = (f) => {
 export const uzmiStanje = () => stanje;
 
 if (typeof window !== "undefined") {
+  const ios = jeIOS({ userAgent: navigator.userAgent, platforma: navigator.platform, tackeDodira: navigator.maxTouchPoints });
   postavi({
+    telefon: jeTelefon({ userAgent: navigator.userAgent, ios }),
+    ugradjeni: jeUgradjeniPregledac(navigator.userAgent),
     instalirana: jeInstalirana({ standaloneMedija: window.matchMedia?.("(display-mode: standalone)")?.matches, standaloneSafari: window.navigator.standalone }),
-    ios: jeIOS({ userAgent: navigator.userAgent, platforma: navigator.platform, tackeDodira: navigator.maxTouchPoints }),
+    ios,
   });
 
   window.addEventListener("online", () => postavi({ bezVeze: false }));
   window.addEventListener("offline", () => postavi({ bezVeze: true }));
 
   window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault(); // sami nudimo dugme na Profilu, ne mini-traku pregledača
+    e.preventDefault(); // sami nudimo dugme (traka na vrhu i Profil), ne mini-traku pregledača
     promptDogadjaj = e;
     postavi({ imaPrompt: true });
   });

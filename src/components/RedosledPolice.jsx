@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -11,8 +11,7 @@ const T = tekst.pocetna.redosled;
 const manjeAnimacije = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 // Jedna knjiga u mreži police. Ostaje veza (dodir otvara knjigu); prevlači se zadržavanjem prsta ili povlačenjem mišem.
-// `pustena` kaže da je upravo završeno prevlačenje, pa se klik koji ga prati ne pretvara u otvaranje knjige.
-function Stavka({ red, pustena }) {
+function Stavka({ red }) {
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: red.id,
     animateLayoutChanges: () => !manjeAnimacije(),
@@ -23,18 +22,11 @@ function Stavka({ red, pustena }) {
     zIndex: isDragging ? 10 : undefined,
     WebkitTouchCallout: "none", // iPhone: zadržavanje prsta na vezi ne otvara pregled veze
   };
-  const zaustavi = (e) => {
-    if (pustena.current) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
   return (
     <li
       ref={setNodeRef}
       style={stil}
       {...listeners}
-      onClickCapture={zaustavi}
       onContextMenu={(e) => e.preventDefault()} // Android: zadržavanje prsta ne otvara meni veze
       onDragStart={(e) => e.preventDefault()} // pregledač ne sme da povuče vezu ili sliku sam
       className={`min-w-0 select-none ${isDragging ? "scale-[1.04] opacity-90 drop-shadow-lg" : ""}`}
@@ -48,7 +40,17 @@ function Stavka({ red, pustena }) {
 // čitalac pusti knjigu na novom mestu. Čuvanje i prikaz greške radi ekran. Prstom se prevlači posle kratkog zadržavanja (da se stranica i
 // dalje skroluje), mišem čim se knjiga povuče; običan dodir ili klik otvara knjigu.
 export default function RedosledPolice({ redovi, onPoredak }) {
-  const pustena = useRef(false);
+  const pustena = useRef(false); // traje prevlačenje ili je upravo završeno
+
+  // Klik koji prati puštanje ne sme da otvori knjigu. Biblioteka za prevlačenje ga zaustavlja već na document-u, pa do Reacta (onClick) i
+  // ne stigne i pregledač bi sam otvorio vezu. Zato se poništava na window-u, koji klik dobija prvi.
+  useEffect(() => {
+    const ponisti = (e) => {
+      if (pustena.current) e.preventDefault();
+    };
+    window.addEventListener("click", ponisti, true);
+    return () => window.removeEventListener("click", ponisti, true);
+  }, []);
   const senzori = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } })
@@ -94,7 +96,7 @@ export default function RedosledPolice({ redovi, onPoredak }) {
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <ul className="grid grid-cols-3 gap-x-[13px] gap-y-4 pb-2 md:grid-cols-5">
           {redovi.map((r) => (
-            <Stavka key={r.id} red={r} pustena={pustena} />
+            <Stavka key={r.id} red={r} />
           ))}
         </ul>
       </SortableContext>

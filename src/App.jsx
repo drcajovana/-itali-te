@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AuthProvider from "./components/AuthProvider.jsx";
 import PovratakNaVrh from "./components/PovratakNaVrh.jsx";
+import BanerInstalacije from "./components/BanerInstalacije.jsx";
 import TrakeLjuske from "./components/TrakeLjuske.jsx";
 import RutaZaBibliotekare from "./components/RutaZaBibliotekare.jsx";
 import ZasticenaRuta from "./components/ZasticenaRuta.jsx";
@@ -25,6 +26,7 @@ export default function App() {
     <AuthProvider>
       <PovratakNaVrh />
       <TrakeLjuske />
+      <BanerInstalacije />
       <Routes>
         <Route path="/prijava" element={<Prijava />} />
         <Route path="/pravila" element={<Pravila />} />

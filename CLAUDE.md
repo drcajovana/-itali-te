@@ -431,6 +431,7 @@ Service Worker **nikad ne presreće POST zahteve**.
 - `src/lib/pwa.js` (uvozi se u `main.jsx`, da ne propadne `beforeinstallprompt`) drži jedno malo spoljno skladište: nova verzija,
   veza, instalacija. Nova verzija se primenjuje **tek na dodir „Освежи"** (traka `TrakeLjuske`), nikad tiho usred rada.
 - Traka „Нема везе са интернетом" prati `navigator.onLine` (približno); greške učitavanja i dalje imaju poruke na ekranima.
+- **Traka za instalaciju** (`BanerInstalacije`, odluka vlasnice 2026-12-02) sama se pojavljuje na telefonu dok aplikacija nije instalirana, i na prijavi; stoji u toku stranice. „Не сада” važi do sledećeg otvaranja (ništa se ne pamti na uređaju).
 - Instalacija: `KarticaInstalacije` na Profilu (dugme preko `beforeinstallprompt`; iPhone: uputstvo „Подели → Додај на почетни екран").
 - `theme_color` i `background_color` u manifestu su bordo ikone (`#4d0000`), da ekran učitavanja bude ceo bordo (2026-11-29). `<meta name="theme-color">` u `index.html` ostaje bež (`#f4efe5`), jer je zaglavlje bež.
 - **Znak aplikacije** je lepeza od pet knjiga (bordo i zlatna), bez slova: `public/znak.svg` (zaglavlje i ekran za prijavu) i PNG ikone (favicon, apple-touch-icon, `icons/`).

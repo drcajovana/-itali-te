@@ -24,6 +24,19 @@ export function nacinInstalacije({ instalirana, imaPrompt, ios }) {
   return "nista";
 }
 
+// Telefon ili tablet (traka za instalaciju se na računaru ne pojavljuje sama).
+export const jeTelefon = ({ userAgent = "", ios = false } = {}) => Boolean(ios) || /Android|Mobi/i.test(userAgent);
+
+// Pregledač unutar druge aplikacije (link otvoren iz Instagrama, Facebooka, Vibera...): iz njega se aplikacija ne može instalirati.
+export const jeUgradjeniPregledac = (userAgent = "") => /Instagram|FBAN|FBAV|FB_IAB|Messenger|Viber|Line\//i.test(userAgent);
+
+// Traka koja se sama pojavljuje na telefonu: "nista" | "dugme" | "uputstvo" | "pregledac".
+export function nacinTrake({ instalirana, imaPrompt, ios, telefon, ugradjeni }) {
+  if (instalirana || !telefon) return "nista";
+  if (ugradjeni) return "pregledac";
+  return nacinInstalacije({ instalirana, imaPrompt, ios });
+}
+
 // Da li je veza „prekinuta" po pregledaču. navigator.onLine je približan (true može da znači samo lokalnu
 // mrežu), pa greške pri učitavanju ekrana i dalje imaju svoje poruke; ovo je samo opšta traka.
 export const jeBezVeze = (onLine) => onLine === false;
