@@ -21,14 +21,19 @@ import { kljucTeksta } from "../src/lib/uvoz-fonda.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-// Da li je stranica o toj knjizi: kad oba imaju ISBN, mora isti; inače naslov jednog počinje naslovom drugog.
+const reci = (t) => (kljucTeksta(t) ?? "").split(" ").filter(Boolean);
+
+// Da li je stranica o toj knjizi: kad oba imaju ISBN, mora isti; inače kraći naslov mora biti početak dužeg po CELIM rečima,
+// a naslov od jedne reči prolazi samo ako je jednak (da „Rat" ne pogodi „Rat i mir").
 function istaKnjiga(knjiga, strana) {
   const a = uIsbn13(knjiga.isbn ?? "");
   const b = uIsbn13(strana.isbn ?? "");
   if (a && b) return a === b;
-  const x = kljucTeksta(knjiga.naslov);
-  const y = kljucTeksta(strana.naslov);
-  return Boolean(x && y) && (x.startsWith(y) || y.startsWith(x));
+  const x = reci(knjiga.naslov);
+  const y = reci(strana.naslov);
+  if (!x.length || !y.length) return false;
+  const [k, d] = x.length <= y.length ? [x, y] : [y, x];
+  return (k.length === d.length || k.length >= 2) && k.every((r, i) => r === d[i]);
 }
 
 export default function handler(req, res) {

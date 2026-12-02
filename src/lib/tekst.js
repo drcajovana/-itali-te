@@ -728,6 +728,14 @@ const cir = {
       promeni: "Промени стање",
       dodato: "Додато на вашу полицу.",
       dodatoBezKorice: "Додато на вашу полицу. Корица није преузета.",
+      dodatoKoricaPostoji: "Додато на вашу полицу. Ова књига је већ у евиденцији, па се корица није преузимала.",
+      // razlog zbog kog korica nije preuzeta, po kodu greške servera; „dodatoBezKorice" je opšti slučaj
+      dodatoBezKoricePoKodu: {
+        druga_knjiga: "Додато на вашу полицу. Корица није преузета: страница не изгледа као страница ове књиге.",
+        vec_ima_koricu: "Додато на вашу полицу. Књига већ има корицу.",
+        nema_slike: "Додато на вашу полицу. Корица није преузета: на страници нема слике корице.",
+        korica_nije_dozvoljena: "Додато на вашу полицу. Корица није преузета: са тог сајта се корице не преузимају.",
+      },
       nijeDodato: "Није додато. Покушајте поново.",
     },
 

@@ -2617,7 +2617,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
         const PKL = await import("../src/lib/pregled-knjiga-logika.js");
         provera("izmena ISBN-a u postojeći: greška 23505 postaje poruka „Друга књига већ има овај ISBN”, a ostale greške se ne menjaju", PKL.kljucGreskeIzmene({ code: "23505" }) === "isbn_zauzet" && PKL.kljucGreskeIzmene({ code: "42501" }) === "nema_dozvole" && PKL.kljucGreskeIzmene(new Error("x")) === "opste" && typeof TK.pregledKnjiga.izmena.greske.isbn_zauzet === "string");
         const kodKnjige = bezKom(citaj("src/lib/knjige.js"));
-        provera("upis člana: pri istovremenom unosu istog ISBN-a (23505) uzima se već upisana knjiga umesto greške", /error\.code === "23505" && podaci\.isbn/.test(kodKnjige) && /return \{ id: ista\.id, uFondu: ista\.u_fondu \}/.test(kodKnjige));
+        provera("upis člana: pri istovremenom unosu istog ISBN-a (23505) uzima se već upisana knjiga umesto greške", /error\.code === "23505" && podaci\.isbn/.test(kodKnjige) && /return \{ id: ista\.id, uFondu: ista\.u_fondu, nova: false \}/.test(kodKnjige));
         const kodUnos = bezKom(citaj("src/pages/BibliotekarUnos.jsx"));
         provera("unos bibliotekara: 23505 pokazuje postojeći zapis sa istim ISBN-om (ili poruku „већ постоји”), ne opštu grešku", /err\?\.code === "23505" && u\.podaci\.isbn/.test(kodUnos) && /T\.greskeKartice\.isbn_postoji/.test(kodUnos) && typeof TK.unos.greskeKartice.isbn_postoji === "string");
         const kodKartice = bezKom(citaj("src/components/KarticaUnosa.jsx"));

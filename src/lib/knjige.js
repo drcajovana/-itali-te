@@ -51,7 +51,7 @@ export const koricaZaClana = (knjigaId, stranica) => pozoviApi("/api/korica-clan
 // Upis radi običan član: okidač u bazi svakako postavlja izvor='clan' i u_fondu=false,
 // pa član ne može da proglasi knjigu delom fonda.
 async function nadjiIliUpisi(knjiga) {
-  if (knjiga.id) return { id: knjiga.id, uFondu: knjiga.u_fondu ?? null };
+  if (knjiga.id) return { id: knjiga.id, uFondu: knjiga.u_fondu ?? null, nova: false };
 
   const { podaci } = knjiga;
 
@@ -60,7 +60,7 @@ async function nadjiIliUpisi(knjiga) {
   if (podaci.isbn) {
     const slicne = await pretraziNasuBazu(podaci.isbn);
     const ista = slicne.find((k) => uIsbn13(k.isbn) === podaci.isbn);
-    if (ista) return { id: ista.id, uFondu: ista.u_fondu };
+    if (ista) return { id: ista.id, uFondu: ista.u_fondu, nova: false };
   }
 
   const { data, error } = await supabase.from("knjige").insert(redZaUpis(podaci)).select("id, u_fondu").single();
@@ -68,7 +68,7 @@ async function nadjiIliUpisi(knjiga) {
     // Dva istovremena unosa istog ISBN-a: baza (jedinstven indeks, 0026) propušta samo prvi. Drugi uzima onaj koji je upisan.
     if (error.code === "23505" && podaci.isbn) {
       const ista = (await pretraziNasuBazu(podaci.isbn)).find((k) => uIsbn13(k.isbn) === podaci.isbn);
-      if (ista) return { id: ista.id, uFondu: ista.u_fondu };
+      if (ista) return { id: ista.id, uFondu: ista.u_fondu, nova: false };
     }
     throw error;
   }
@@ -77,7 +77,8 @@ async function nadjiIliUpisi(knjiga) {
 
 // Dodavanje na policu (status: citam | procitano | zelim). Vraća { uFondu, korica }.
 // `knjiga.koricaSa` (adresa stranice): korica se traži samo za NOVU knjigu i tek posle police; njena greška ne poništava dodavanje
-// (korica: "preuzeta" | "nije" | null).
+// (korica: "preuzeta" | "postoji" (knjiga već postoji u bazi, korica se ne traži) | "nije" | null);
+// `koricaGreska` je kod greške servera (npr. "druga_knjiga") kad korica nije preuzeta.
 export async function dodajNaPolicu(clanId, knjiga, status) {
   const { id, uFondu, nova } = await nadjiIliUpisi(knjiga);
   const { error } = await supabase
@@ -85,13 +86,20 @@ export async function dodajNaPolicu(clanId, knjiga, status) {
     .upsert({ clan_id: clanId, knjiga_id: id, status }, { onConflict: "clan_id,knjiga_id" });
   if (error) throw error;
   let korica = null;
-  if (nova && knjiga.koricaSa) {
+  let koricaGreska = null;
+  if (knjiga.koricaSa && !nova) {
+    korica = "postoji";
+  } else if (nova && knjiga.koricaSa) {
     korica = await koricaZaClana(id, knjiga.koricaSa).then(
       () => "preuzeta",
-      (e) => (console.error("korica sa linka:", e?.kod ?? e), "nije")
+      (e) => {
+        console.error("korica sa linka:", e?.kod ?? e);
+        koricaGreska = e?.kod ?? null;
+        return "nije";
+      }
     );
   }
-  return { uFondu, korica };
+  return { uFondu, korica, koricaGreska };
 }
 
 // 4. Ručni upis: naslov i autor, ništa više. Ide na policu kao „želim da pročitam";

@@ -64,7 +64,13 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
       const r = await onDodaj(zaDodavanje, status);
       setForma(null);
       setDodato(true);
-      setIshod({ poruka: r?.korica === "nije" ? T.polica.dodatoBezKorice : T.polica.dodato });
+      const poruka =
+        r?.korica === "nije"
+          ? (T.polica.dodatoBezKoricePoKodu[r.koricaGreska] ?? T.polica.dodatoBezKorice)
+          : r?.korica === "postoji"
+            ? T.polica.dodatoKoricaPostoji
+            : T.polica.dodato;
+      setIshod({ poruka });
     } catch (e) {
       console.error("dodavanje na policu:", e);
       setIshod({ poruka: e?.kod ? porukaGreske(e) : T.polica.nijeDodato, greska: true });
