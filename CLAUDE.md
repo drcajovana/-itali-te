@@ -315,6 +315,13 @@ kojim bi bibliotekar pisao u tuđu policu.
 **Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
 upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
 
+**Redosled knjiga na polici** (0033, 2026-12-02): čitalac na početnom ekranu dugmetom „Промени редослед" prevlači knjige unutar jednog stanja (Čitam,
+Pročitano, Želim): mišem odmah, prstom posle zadržavanja od 250 ms (da se stranica i dalje skroluje), a tastatura i dugmići za jedno mesto rade bez
+prevlačenja (`RedosledPolice.jsx`, paketi `@dnd-kit`, jedini izuzetak od pravila o zavisnostima; `test:api` ga drži u spisku). `polica.redosled` (1..n) čuva
+samo vlasnik; knjige bez redosleda (nove) idu prve, najnovije gore (`uporediRedove`), a promena stanja vraća redosled na null (okidač). Upisuju se samo redovi
+čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Isti poredak vide i povezani čitaoci
+na profilu (isti `grupisiPolicu`).
+
 ## Utisak sa pulta (/bibliotekar/utisak)
 
 - Bibliotekar upisuje utisak U IME člana (običan klijent, RLS `utisci_insert` uz `uneo_bibliotekar_id = auth.uid()`). **Potpis čuva okidač**

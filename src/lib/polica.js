@@ -8,7 +8,7 @@ import { promenaStanja, urediUtisak } from "./polica-logika.js";
 import { supabase } from "./supabase.js";
 
 const KNJIGA_ZA_PRIKAZ = "id, naslov, autor, isbn, korice_url, korice_izvor";
-const KOLONE_POLICE = "id, status, napredak, strana, ukupno_strana, datum_pocetka, datum_kraja"; // strana i ukupno_strana: 0032
+const KOLONE_POLICE = "id, status, napredak, strana, ukupno_strana, datum_pocetka, datum_kraja, redosled"; // strana i ukupno_strana: 0032, redosled: 0033
 
 // Moja polica sa podacima o knjigama.
 export async function ucitajPolicu(clanId) {
@@ -16,7 +16,7 @@ export async function ucitajPolicu(clanId) {
     .from("polica")
     .select(`${KOLONE_POLICE}, izmenjeno, knjiga:knjige(${KNJIGA_ZA_PRIKAZ})`)
     .eq("clan_id", clanId)
-    .order("izmenjeno", { ascending: false });
+    .order("izmenjeno", { ascending: false }); // konačan poredak (redosled, pa vreme) određuje grupisiPolicu
   if (error) throw error;
   return (data ?? []).filter((r) => r.knjiga); // red bez knjige (ne bi smelo) se ne prikazuje
 }
@@ -57,6 +57,16 @@ export async function postaviNapredak(redId, polja) {
   const { data, error } = await supabase.from("polica").update(polja).eq("id", redId).select(KOLONE_POLICE).single();
   if (error) throw error;
   return data;
+}
+
+// Upis redosleda (0033): `promene` pravi promeneRedosleda (polica-logika.js), [{ id, redosled }]. Menja se samo kolona redosled, na svojim
+// redovima (RLS polica_svoja); red koji nije moj ili ne postoji daje praznu listu, pa se to javlja kao greška.
+export async function postaviRedosled(promene) {
+  const odgovori = await Promise.all(promene.map((p) => supabase.from("polica").update({ redosled: p.redosled }).eq("id", p.id).select("id")));
+  for (const { data, error } of odgovori) {
+    if (error) throw error;
+    if (!data?.length) throw new Error("redosled nije upisan");
+  }
 }
 
 // Prosečna ocena i broj utisaka iz pogleda ocene_knjiga (pogled je security_invoker: računa se od utisaka

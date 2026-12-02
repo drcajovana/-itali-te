@@ -73,11 +73,38 @@ export function prikazaniNapredak(red) {
 }
 
 // Redovi police po stanju, najskorije izmenjeni prvo.
+// Redosled na polici: prvo knjige kojima čitalac nije određivao mesto (nove, najnovije gore), pa one sa redosledom (0033) po broju.
+export function uporediRedove(a, b) {
+  const x = a.redosled ?? null;
+  const y = b.redosled ?? null;
+  if (x == null && y != null) return -1;
+  if (x != null && y == null) return 1;
+  if (x != null && y != null && x !== y) return x - y;
+  return String(b.izmenjeno ?? "").localeCompare(String(a.izmenjeno ?? ""));
+}
+
 export function grupisiPolicu(redovi) {
   const grupe = { citam: [], procitano: [], zelim: [] };
-  const poVremenu = [...(redovi ?? [])].sort((a, b) => String(b.izmenjeno ?? "").localeCompare(String(a.izmenjeno ?? "")));
-  for (const r of poVremenu) if (grupe[r.status]) grupe[r.status].push(r);
+  for (const r of [...(redovi ?? [])].sort(uporediRedove)) if (grupe[r.status]) grupe[r.status].push(r);
   return grupe;
+}
+
+// Premesta element sa mesta `od` na mesto `ka` (0-based); vraća nov niz, ulazni se ne menja.
+export function premesti(niz, od, ka) {
+  if (!Number.isInteger(od) || !Number.isInteger(ka) || od < 0 || ka < 0 || od >= niz.length || ka >= niz.length) return niz;
+  const kopija = [...niz];
+  const [red] = kopija.splice(od, 1);
+  kopija.splice(ka, 0, red);
+  return kopija;
+}
+
+// Šta treba upisati da bi grupa imala dati poredak: [{ id, redosled }] (1..n), samo za redove čije se mesto razlikuje od upisanog.
+export function promeneRedosleda(poredak) {
+  const promene = [];
+  poredak.forEach((r, i) => {
+    if (r.redosled !== i + 1) promene.push({ id: r.id, redosled: i + 1 });
+  });
+  return promene;
 }
 
 // Koja kartica je otvorena na početku: prva koja nije prazna (Čitam, Želim, Pročitano), inače „citam".

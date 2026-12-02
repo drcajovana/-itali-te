@@ -116,7 +116,8 @@ try {
   const ZANR30 = fajlovi.filter((f) => /^0030_/.test(f));
   const SLIKA31 = fajlovi.filter((f) => /^0031_/.test(f));
   const STRANA32 = fajlovi.filter((f) => /^0032_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x))) await pusti(f);
+  const REDOSLED33 = fajlovi.filter((f) => /^0033_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2175,6 +2176,35 @@ try {
   }
   r = await kao("authenticated", UB, "update public.polica set strana = 1 where id = $1 returning id", [p32]);
   ok(!r.greska && r.redovi.length === 0, "tuđu stranu na polici ne može da menja drugi član", r.greska?.message ?? r.redovi);
+
+
+  // ───────── 0033: redosled knjiga na polici ─────────
+  faza("0033: čitalac određuje redosled knjiga na svojoj polici (menja samo vlasnik; promena stanja ga poništava)");
+  const politikePre33 = await otisak32();
+  for (const f of REDOSLED33) await pusti(f);
+  for (const f of REDOSLED33) await pusti(f); // idempotentna
+  ok((await otisak32()) === politikePre33, "0033: nijedna politika nije dodata, izbrisana ni izmenjena (i posle drugog puštanja)");
+  const K33a = (await db.query("insert into knjige (naslov) values ('Redosled A') returning id")).rows[0].id;
+  const K33b = (await db.query("insert into knjige (naslov) values ('Redosled B') returning id")).rows[0].id;
+  r = await kao("authenticated", UA, "insert into public.polica (clan_id, knjiga_id, status) values ($1, $2, 'zelim'), ($1, $3, 'zelim') returning id, redosled", [UA, K33a, K33b]);
+  ok(!r.greska && r.redovi.length === 2 && r.redovi.every((x) => x.redosled === null), "nov red police nema redosled (null)", r.greska?.message ?? r.redovi);
+  const p33a = r.redovi[0]?.id;
+  for (const [naziv, v, dobro] of [["1", 1, true], ["100000", 100000, true], ["null", null, true], ["0", 0, false], ["negativan", -3, false], ["preko granice", 100001, false]]) {
+    r = await kao("authenticated", UA, "update public.polica set redosled = $2 where id = $1 returning redosled", [p33a, v]);
+    ok(dobro ? !r.greska && r.redovi[0]?.redosled === v : Boolean(r.greska), `polica.redosled ${naziv}: ${dobro ? "prolazi" : "odbija baza"}`, r.greska?.message ?? r.redovi);
+  }
+  r = await kao("authenticated", UB, "update public.polica set redosled = 7 where id = $1 returning id", [p33a]);
+  ok(!r.greska && r.redovi.length === 0, "tuđ redosled na polici ne može da menja drugi član", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "update public.polica set redosled = 7 where id = $1 returning id", [p33a]);
+  ok(!r.greska && r.redovi.length === 0, "ni bibliotekar ne menja redosled na tuđoj polici", r.greska?.message ?? r.redovi);
+  await kao("authenticated", UA, "update public.polica set redosled = 3 where id = $1", [p33a]);
+  r = await kao("authenticated", UA, "update public.polica set status = 'citam' where id = $1 returning status, redosled", [p33a]);
+  ok(!r.greska && r.redovi[0]?.status === "citam" && r.redovi[0]?.redosled === null, "promena stanja vraća redosled na null (mesto iz stare grupe nema smisla u novoj)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "update public.polica set status = 'procitano', redosled = 2 where id = $1 returning status, redosled", [p33a]);
+  ok(!r.greska && r.redovi[0]?.status === "procitano" && r.redovi[0]?.redosled === 2, "ako isti upis izričito postavlja redosled, promena stanja ga ne poništava", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "update public.polica set napredak = 10 where id = $1 returning redosled", [p33a]);
+  ok(!r.greska && r.redovi[0]?.redosled === 2, "izmena drugog polja (napredak) ne dira redosled", r.greska?.message ?? r.redovi);
+  ok((await db.query("select has_function_privilege('anon', 'privatno.polica_redosled_bu()', 'execute') as a")).rows[0].a === false, "okidač za redosled nije dostupan anon-u", null);
 
   // ───────── opšte ─────────
   faza("Opšta pravila");

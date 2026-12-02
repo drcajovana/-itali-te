@@ -1589,7 +1589,7 @@ faza("14. Korica sa linka (api/korica-iz-linka.js): samo bibliotekar, slika se p
     const kod = readFileSync(new URL("../api/korica-iz-linka.js", import.meta.url), "utf8") + readFileSync(new URL("../api/_lib/slika.js", import.meta.url), "utf8");
     provera("korica-iz-linka ne menja veličinu slike na serveru i ne koristi biblioteke za slike", !/sharp|jimp|canvas|imagemagick|gm\(|resize/i.test(kod.replace(/\/\/.*$/gm, "")));
     const paket = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
+    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) i tri paketa @dnd-kit za prevlačenje knjiga na polici (0033)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
     const sql14 = readFileSync(new URL("../supabase/migrations/0014_korice_preuzeto.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "");
     provera("migracija 0014: kolona korice_poreklo, izvor 'preuzeto', bucket 1.5 MB (1572864), okidač prati korice_poreklo",
       /add column if not exists korice_poreklo text/.test(sql14) && /'preuzeto'\)\)/.test(sql14) && /1572864/.test(sql14) && /update of korice_url, korice_izvor, korice_poreklo/.test(sql14));
@@ -1765,6 +1765,27 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
     const g = L.grupisiPolicu(redovi);
     provera("grupisanje: tri stanja, najskorije izmenjeno prvo, nepoznato stanje se ne prikazuje", g.citam.map((x) => x.id).join() === "c,b" && g.zelim.map((x) => x.id).join() === "a" && g.procitano.map((x) => x.id).join() === "d", g);
     provera("grupisanje prazne police daje tri prazna niza", JSON.stringify(L.grupisiPolicu([])) === JSON.stringify({ citam: [], procitano: [], zelim: [] }) && JSON.stringify(L.grupisiPolicu(undefined)) === JSON.stringify({ citam: [], procitano: [], zelim: [] }));
+    // redosled koji čitalac određuje (0033)
+    const sRedosledom = [
+      { id: "p", status: "citam", redosled: 2, izmenjeno: "2026-10-09T10:00:00Z" },
+      { id: "q", status: "citam", redosled: 1, izmenjeno: "2026-10-01T10:00:00Z" },
+      { id: "n1", status: "citam", redosled: null, izmenjeno: "2026-10-02T10:00:00Z" },
+      { id: "n2", status: "citam", izmenjeno: "2026-10-04T10:00:00Z" },
+      { id: "r", status: "citam", redosled: 3, izmenjeno: "2026-10-10T10:00:00Z" },
+    ];
+    provera("redosled: nove knjige (bez redosleda) prve, najnovije gore, pa ručni redosled po broju, bez obzira na vreme izmene", L.grupisiPolicu(sRedosledom).citam.map((x) => x.id).join() === "n2,n1,q,p,r");
+    provera("premesti: pomera element, ne menja ulazni niz, a nevažeća mesta vraćaju isti niz", (() => {
+      const a = ["a", "b", "c", "d"];
+      return L.premesti(a, 0, 2).join() === "b,c,a,d" && L.premesti(a, 3, 0).join() === "d,a,b,c" && a.join() === "a,b,c,d" && L.premesti(a, 1, 9) === a && L.premesti(a, -1, 0) === a && L.premesti(a, 1.5, 0) === a;
+    })());
+    provera("promeneRedosleda: upisuju se samo redovi čije se mesto promenilo (1..n)", (() => {
+      const p = L.promeneRedosleda([{ id: "x", redosled: 1 }, { id: "y", redosled: 3 }, { id: "z", redosled: null }]);
+      return JSON.stringify(p) === JSON.stringify([{ id: "y", redosled: 2 }, { id: "z", redosled: 3 }]) && L.promeneRedosleda([{ id: "x", redosled: 1 }, { id: "y", redosled: 2 }]).length === 0;
+    })());
+    {
+      const kod = citajIzvor("src/lib/polica.js");
+      provera("upis redosleda menja samo kolonu redosled i traži bar jedan upisan red", kod.includes('.update({ redosled: p.redosled })') && kod.includes("redosled nije upisan"));
+    }
     provera("podrazumevana kartica: prva neprazna (Čitam, Želim, Pročitano)", L.podrazumevanaKartica(g) === "citam" && L.podrazumevanaKartica({ citam: [], zelim: [1], procitano: [1] }) === "zelim" && L.podrazumevanaKartica({ citam: [], zelim: [], procitano: [1] }) === "procitano" && L.podrazumevanaKartica({ citam: [], zelim: [], procitano: [] }) === "citam");
   }
 
