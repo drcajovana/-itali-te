@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { Ikona } from "../components/Dokument.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -7,6 +8,8 @@ import { tekst } from "../lib/tekst.js";
 // Polja su najmanje 16 px (telefon ne zumira kad se polje otvori) i 44 px visine.
 const polje = `${stil.polje} mt-1.5`;
 const NAZIV = tekst.aplikacija.naziv;
+// Uputstvo i pravila su velika dugmad, da ih član vidi i pre prve prijave.
+const DUGME_DOKUMENTA = "flex min-h-16 items-center gap-3 rounded-velik border border-linija bg-povrsina px-4 py-3 text-[14.5px] font-semibold leading-snug text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.985]";
 
 export default function Prijava() {
   const { sesija, prijavi, obavest, ocistiObavest } = useAuth();
@@ -103,12 +106,24 @@ export default function Prijava() {
       </form>
 
       <p className="mt-5 text-sm text-mastilo-2">{tekst.prijava.pomoc}</p>
-      <div className="mt-2 flex flex-col items-start">
-        <Link to="/uputstvo" className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
-          {tekst.uputstvo.link}
+      <div className="mt-4 space-y-3">
+        <Link to="/uputstvo" className={DUGME_DOKUMENTA}>
+          <Ikona>
+            <path d="M12 6.5c-2-1.5-4.8-2-8-1.6v13c3.2-.4 6 .1 8 1.6 2-1.5 4.8-2 8-1.6v-13c-3.2-.4-6 .1-8 1.6zm0 0v13" />
+          </Ikona>
+          <span className="min-w-0 flex-1">{tekst.uputstvo.link}</span>
+          <span aria-hidden="true" className="text-xl text-mastilo-3">
+            ›
+          </span>
         </Link>
-        <Link to="/pravila" className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
-          {tekst.pravila.link}
+        <Link to="/pravila" className={DUGME_DOKUMENTA}>
+          <Ikona>
+            <path d="M12 3.5l7 2.8v5c0 4.4-3 7.6-7 9.2-4-1.6-7-4.8-7-9.2v-5zM8.8 12l2.2 2.2 4.2-4.4" />
+          </Ikona>
+          <span className="min-w-0 flex-1">{tekst.pravila.link}</span>
+          <span aria-hidden="true" className="text-xl text-mastilo-3">
+            ›
+          </span>
         </Link>
       </div>
 
