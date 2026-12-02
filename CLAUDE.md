@@ -315,12 +315,12 @@ kojim bi bibliotekar pisao u tuđu policu.
 **Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
 upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
 
-**Redosled knjiga na polici** (0033, 2026-12-02): čitalac na početnom ekranu dugmetom „Промени редослед" prevlači knjige unutar jednog stanja (Čitam,
-Pročitano, Želim): mišem odmah, prstom posle zadržavanja od 250 ms (da se stranica i dalje skroluje), a tastatura i dugmići za jedno mesto rade bez
-prevlačenja (`RedosledPolice.jsx`, paketi `@dnd-kit`, jedini izuzetak od pravila o zavisnostima; `test:api` ga drži u spisku). `polica.redosled` (1..n) čuva
-samo vlasnik; knjige bez redosleda (nove) idu prve, najnovije gore (`uporediRedove`), a promena stanja vraća redosled na null (okidač). Upisuju se samo redovi
-čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Povezani čitaoci ga NE vide: profil čitaoca
-slaže policu po vremenu izmene (`grupisiPolicu(..., { rucniRedosled: false })`), kao i pre 0033.
+**Redosled knjiga na polici** (0033, 2026-12-02): čitalac na početnom ekranu knjigu ZADRŽI prstom (250 ms) pa je prevuče, a na računaru je povuče mišem; nema posebnog
+režima ni dugmića. Običan dodir ili klik i dalje otvara knjigu (`RedosledPolice.jsx`, paketi `@dnd-kit`, jedini izuzetak od pravila o zavisnostima; `test:api` ga drži u
+spisku). Klik koji prati prevlačenje se potiskuje, a meni veze i pregled veze pri zadržavanju su isključeni. Prevlači se unutar jednog stanja (Čitam, Pročitano, Želim).
+`polica.redosled` (1..n) čuva samo vlasnik; knjige bez redosleda (nove) idu prve, najnovije gore (`uporediRedove`), a promena stanja vraća redosled na null (okidač).
+Upisuju se samo redovi čije se mesto promenilo (`promeneRedosleda`), jedan upis za drugim; kad upis ne uspe, polica se ponovo učitava iz baze. Povezani čitaoci ga NE vide:
+profil čitaoca slaže policu po vremenu izmene (`grupisiPolicu(..., { rucniRedosled: false })`), kao i pre 0033.
 
 ## Utisak sa pulta (/bibliotekar/utisak)
 
