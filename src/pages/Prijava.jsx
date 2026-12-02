@@ -103,9 +103,14 @@ export default function Prijava() {
       </form>
 
       <p className="mt-5 text-sm text-mastilo-2">{tekst.prijava.pomoc}</p>
-      <Link to="/pravila" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
-        {tekst.pravila.link}
-      </Link>
+      <div className="mt-2 flex flex-col items-start">
+        <Link to="/uputstvo" className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
+          {tekst.uputstvo.link}
+        </Link>
+        <Link to="/pravila" className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
+          {tekst.pravila.link}
+        </Link>
+      </div>
 
       {/* logo biblioteke (ДНБ, 1846) ostaje na ekranu za prijavu; znak aplikacije je u zaglavlju */}
       <div className="mt-8 flex items-center gap-3 border-t border-linija pt-5">

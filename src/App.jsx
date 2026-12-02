@@ -20,6 +20,7 @@ import Prijava from "./pages/Prijava.jsx";
 import Pravila from "./pages/Pravila.jsx";
 import Pretraga from "./pages/Pretraga.jsx";
 import Profil from "./pages/Profil.jsx";
+import Uputstvo from "./pages/Uputstvo.jsx";
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
       <Routes>
         <Route path="/prijava" element={<Prijava />} />
         <Route path="/pravila" element={<Pravila />} />
+        <Route path="/uputstvo" element={<Uputstvo />} />
         <Route element={<ZasticenaRuta />}>
           <Route path="/" element={<Pocetna />} />
           <Route path="/pretraga" element={<Pretraga />} />

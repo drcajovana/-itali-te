@@ -2495,6 +2495,22 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       provera("ruta /pravila je javna: van ZasticenaRuta (vidi se i pre prijave), a link ka njoj je na prijavi i na profilu", appPravila.indexOf('path="/pravila"') > -1 && appPravila.indexOf('path="/pravila"') < appPravila.indexOf("<ZasticenaRuta />") && citaj("src/pages/Prijava.jsx").includes('to="/pravila"') && citaj("src/pages/Profil.jsx").includes('to="/pravila"') && citaj("src/pages/Prijava.jsx").includes("tekst.pravila.link"));
       const kodPravila = bezKom(citaj("src/pages/Pravila.jsx"));
       provera("ekran Pravila: sav tekst iz tekst.js, dugme najmanje 44 px, bez localStorage, hex boja i ćirilice u kodu; docs/pravila.md objašnjava odakle je svaka tvrdnja", kodPravila.includes("T.odeljci.map") && kodPravila.includes("<DugmeNazad") && /nazad: "[^"]*\bmin-h-11\b/.test(citaj("src/lib/stil.js")) &&!/localStorage|sessionStorage/.test(kodPravila) && !/#[0-9a-fA-F]{3,8}\b/.test(kodPravila) && !/[Ѐ-ӿ]/.test(kodPravila) && /nacrt/i.test(citaj("docs/pravila.md")));
+      // uputstvo za članove u aplikaciji (/uputstvo)
+      const up = TK.uputstvo;
+      provera("uputstvo: sedam odeljaka sa naslovom, opisom i blokovima, i bar šest čestih pitanja (sve je tekst)", up.odeljci.length === 7 && up.odeljci.every((o) => o.naslov && o.opis && o.blokovi.length >= 1 && o.blokovi.every((b) => b.pasus || b.koraci?.length || b.tacke?.length || b.savet)) && up.pitanja.length >= 6 && up.pitanja.every((x) => x.pitanje && x.odgovor));
+      const sviNatpisi = [];
+      const skupiNatpise = (v, k) => {
+        if (k === "uputstvo") return;
+        if (typeof v === "string") sviNatpisi.push(v);
+        else if (v && typeof v === "object") for (const [kk, vv] of Object.entries(v)) skupiNatpise(vv, kk);
+      };
+      skupiNatpise(TK, "");
+      const navedeni = [...new Set([...JSON.stringify(up).matchAll(/„([^”]+)”/g)].map((m) => m[1]))];
+      const nepostojeci = navedeni.filter((n) => !sviNatpisi.some((v) => v.includes(n)));
+      provera("uputstvo: svaki natpis naveden u „…” postoji i negde drugde u tekst.js (uputstvo ne pominje dugme koga nema)", navedeni.length > 40 && nepostojeci.length === 0, nepostojeci);
+      provera("ruta /uputstvo je javna (van ZasticenaRuta), a link ka njoj je na prijavi i na profilu", appPravila.indexOf('path="/uputstvo"') > -1 && appPravila.indexOf('path="/uputstvo"') < appPravila.indexOf("<ZasticenaRuta />") && citaj("src/pages/Prijava.jsx").includes('to="/uputstvo"') && citaj("src/pages/Profil.jsx").includes('to="/uputstvo"'));
+      const kodUputstva = bezKom(citaj("src/pages/Uputstvo.jsx")) + bezKom(citaj("src/components/Dokument.jsx"));
+      provera("ekran Uputstvo: sav tekst iz tekst.js, zbirke i prekidač najmanje 44 px, bez localStorage, hex boja i ćirilice u kodu", kodUputstva.includes("T.odeljci.map") && kodUputstva.includes("<DugmeNazad") && /min-h-12/.test(kodUputstva) && /min-h-11/.test(kodUputstva) && !/localStorage|sessionStorage/.test(kodUputstva) && !/#[0-9a-fA-F]{3,8}\b/.test(kodUputstva) && !/[Ѐ-ӿ]/.test(kodUputstva));
       // ── utisak sa pulta (korak 13) ──
       {
         const PL = await import("../src/lib/pult-logika.js");

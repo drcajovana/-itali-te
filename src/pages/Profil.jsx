@@ -96,9 +96,16 @@ export default function Profil() {
 
       <KarticaInstalacije />
 
-      <Link to="/pravila" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
-        {tekst.pravila.link}
-      </Link>
+      <div className={`${stil.karta} mt-5 divide-y divide-linija py-1`}>
+        <Link to="/uputstvo" className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm font-semibold text-bordo">
+          {tekst.uputstvo.link}
+          <span aria-hidden="true">›</span>
+        </Link>
+        <Link to="/pravila" className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm font-semibold text-bordo">
+          {tekst.pravila.link}
+          <span aria-hidden="true">›</span>
+        </Link>
+      </div>
 
       <button type="button" onClick={odjavi} className={`${stil.okvirno} mt-5`}>
         {tekst.meni.odjava}
