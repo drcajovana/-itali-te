@@ -5,9 +5,11 @@ import { stil } from "../lib/stil.js";
 export default function DugmeNazad({ natpis, to, onClick }) {
   const sadrzaj = (
     <>
-      <svg viewBox="0 0 24 24" className="size-[17px] fill-none stroke-current stroke-[2.2]" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M14.5 5.5 8 12l6.5 6.5" />
-      </svg>
+      <span aria-hidden="true" className="flex size-8 flex-none items-center justify-center rounded-full bg-bordo text-white">
+        <svg viewBox="0 0 24 24" className="size-[18px] fill-none stroke-current stroke-[2.4]" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M19 12H5.5M11 6l-6 6 6 6" />
+        </svg>
+      </span>
       {natpis}
     </>
   );

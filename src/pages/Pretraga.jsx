@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import RezultatKnjige from "../components/RezultatKnjige.jsx";
 import { porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
 import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, pretraziNasuBazu } from "../lib/knjige.js";
+import { priseti, zapamti } from "../lib/pretraga-pamcenje.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -12,6 +13,8 @@ const T = tekst.pretraga;
 const polje = stil.polje;
 const dugme = stil.veliko;
 const MIRNO = { stanje: "mirno", rezultati: [], greska: null };
+// pretraga koja je bila u toku kad se otišlo sa ekrana ne vraća se kao „u toku"
+const bezCekanja = (s) => (s.stanje === "trazi" ? MIRNO : s);
 
 function Lista({ rezultati, onDodaj }) {
   return (
@@ -44,22 +47,27 @@ export default function Pretraga() {
   const { clan } = useAuth();
   const dodaj = (knjiga, status) => dodajNaPolicu(clan.id, knjiga, status);
 
+  // „Nazad" na ovaj ekran vraća ono što je bilo na njemu (pretraga-pamcenje.js)
+  const { key: kljuc } = useLocation();
+  const [ranije] = useState(() => priseti(kljuc, clan.id));
+  const skrol = useRef(ranije?.skrol ?? 0);
+
   // 1. naša baza
   // ?upit=... (npr. „Otvori" sa ekrana za unos bibliotekara) odmah pokreće pretragu
   const [parametri] = useSearchParams();
   const polazniUpit = (parametri.get("upit") ?? "").trim();
-  const [upit, setUpit] = useState(polazniUpit);
+  const [upit, setUpit] = useState(ranije?.upit ?? polazniUpit);
   const [trazi, setTrazi] = useState(false);
-  const [nase, setNase] = useState(null); // { upit, rezultati }
-  const [greskaNase, setGreskaNase] = useState(null);
+  const [nase, setNase] = useState(ranije?.nase ?? null); // { upit, rezultati }
+  const [greskaNase, setGreskaNase] = useState(ranije?.greskaNase ?? null);
   // 2. Google Books
-  const [google, setGoogle] = useState(MIRNO);
+  const [google, setGoogle] = useState(ranije?.google ?? MIRNO);
   // 3. link
-  const [adresa, setAdresa] = useState("");
-  const [link, setLink] = useState(MIRNO);
+  const [adresa, setAdresa] = useState(ranije?.adresa ?? "");
+  const [link, setLink] = useState(ranije?.link ?? MIRNO);
   // 4. ručni upis
-  const [rucnoNaslov, setRucnoNaslov] = useState("");
-  const [rucnoAutor, setRucnoAutor] = useState("");
+  const [rucnoNaslov, setRucnoNaslov] = useState(ranije?.rucnoNaslov ?? "");
+  const [rucnoAutor, setRucnoAutor] = useState(ranije?.rucnoAutor ?? "");
   const [rucno, setRucno] = useState({ saljem: false, poruka: null, greska: false });
 
   async function izvrsiPretragu(q) {
@@ -82,9 +90,25 @@ export default function Pretraga() {
     if (!trazi) izvrsiPretragu(upit.trim());
   }
 
-  // Pretraga iz adrese (?upit=...) kreće jednom, pri otvaranju strane.
   useEffect(() => {
-    if (polazniUpit.length < 2) return undefined;
+    zapamti(kljuc, clan.id, { upit, nase, greskaNase, google: bezCekanja(google), adresa, link: bezCekanja(link), rucnoNaslov, rucnoAutor, skrol: skrol.current });
+  });
+
+  // Mesto na strani: prati se dok je ekran otvoren i vraća pri povratku (spisak je tada već iscrtan).
+  useLayoutEffect(() => {
+    if (ranije?.skrol) window.scrollTo({ top: ranije.skrol, left: 0, behavior: "instant" });
+    const prati = () => {
+      skrol.current = window.scrollY;
+      const stanje = priseti(kljuc, clan.id);
+      if (stanje) stanje.skrol = window.scrollY;
+    };
+    window.addEventListener("scroll", prati, { passive: true });
+    return () => window.removeEventListener("scroll", prati);
+  }, [kljuc, clan.id, ranije]);
+
+  // Pretraga iz adrese (?upit=...) kreće jednom, pri otvaranju strane; vraćen spisak se ne traži ponovo.
+  useEffect(() => {
+    if (ranije?.nase || polazniUpit.length < 2) return undefined;
     let otkazano = false;
     // odloženo do sledećeg ciklusa: stanje se ne postavlja sinhrono iz efekta
     Promise.resolve().then(() => {

@@ -127,7 +127,11 @@ function Profil({ id }) {
 
   if (stanje.ucitava) return <p className="pt-2 text-base text-mastilo-2">{T.ucitava}</p>;
 
-  const nazad = <DugmeNazad natpis={T.nazad} to="/citaoci" />;
+  const nazad = (
+    <div className="pt-4">
+      <DugmeNazad natpis={T.nazad} to="/citaoci" />
+    </div>
+  );
 
   if (stanje.greska) {
     return (

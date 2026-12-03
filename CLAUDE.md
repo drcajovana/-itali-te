@@ -420,6 +420,8 @@ Service Worker **nikad ne presreće POST zahteve**.
 - `html { scrollbar-gutter: stable }` (index.css): bez toga kratka stranica (bez trake za skrolovanje) i duga (sa trakom) imaju različitu širinu sadržaja, pa se
   pri prelasku između kartica sve pomera levo-desno. Ne uklanjati.
 - `PovratakNaVrh` vraća skrol na vrh samo pri promeni putanje (ne za POP/„nazad", ne za filtere u adresi). Okvir je izgled sa Outlet-om i ostaje montiran.
+- Pretraga pamti rezultate, polja i mesto na strani po zapisu u istoriji (`src/lib/pretraga-pamcenje.js`), pa „Nazad” sa stranice knjige vraća isti spisak. Samo u memoriji
+  i samo za istog člana; Google rezultati se ne upisuju nigde.
 - Ekrani sa podacima drže `Skeleton` (blokovi stalne visine) umesto reda „Учитавам…". Naslov svake kartice ima `pt-2`. Značke u navigaciji su apsolutno
   pozicionirane. Dozvoljena je samo providnost (animate-pulse); nikakvo translate/slide, a prefers-reduced-motion gasi sve.
 

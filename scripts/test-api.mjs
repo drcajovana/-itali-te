@@ -2514,6 +2514,17 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       provera("ruta /uputstvo je javna (van ZasticenaRuta), a link ka njoj je na prijavi i na profilu", appPravila.indexOf('path="/uputstvo"') > -1 && appPravila.indexOf('path="/uputstvo"') < appPravila.indexOf("<ZasticenaRuta />") && citaj("src/pages/Prijava.jsx").includes('to="/uputstvo"') && citaj("src/pages/Profil.jsx").includes('to="/uputstvo"'));
       const kodUputstva = bezKom(citaj("src/pages/Uputstvo.jsx")) + bezKom(citaj("src/components/Dokument.jsx"));
       provera("ekran Uputstvo: sav tekst iz tekst.js, zbirke i prekidač najmanje 44 px, bez localStorage, hex boja i ćirilice u kodu", kodUputstva.includes("T.odeljci.map") && kodUputstva.includes("<DugmeNazad") && /min-h-12/.test(kodUputstva) && /min-h-11/.test(kodUputstva) && !/localStorage|sessionStorage/.test(kodUputstva) && !/#[0-9a-fA-F]{3,8}\b/.test(kodUputstva) && !/[Ѐ-ӿ]/.test(kodUputstva));
+      // ── „Nazad" na pretragu vraća isti spisak ──
+      {
+        const PP = await import("../src/lib/pretraga-pamcenje.js");
+        PP.zapamti("k1", "c1", { upit: "Странац" });
+        provera("pretraga se vraća za isti zapis istorije i istog člana; novi zapis i drugi član ne dobijaju ništa", PP.priseti("k1", "c1")?.upit === "Странац" && PP.priseti("k2", "c1") === null && PP.priseti("k1", "c2") === null);
+        for (let i = 0; i < 25; i++) PP.zapamti(`n${i}`, "c1", { upit: String(i) });
+        provera("pamti se ograničen broj pretraga (najstarije ispadaju)", PP.priseti("k1", "c1") === null && PP.priseti("n4", "c1") === null && PP.priseti("n5", "c1")?.upit === "5" && PP.priseti("n24", "c1")?.upit === "24");
+        const kodPretrage = bezKom(citaj("src/pages/Pretraga.jsx")) + bezKom(citaj("src/lib/pretraga-pamcenje.js"));
+        provera("ekran Pretraga pamti po location.key, samo u memoriji (bez localStorage i sessionStorage), i vraćen spisak ne traži ponovo", kodPretrage.includes("priseti(kljuc, clan.id)") && kodPretrage.includes("zapamti(kljuc, clan.id") && kodPretrage.includes("ranije?.nase ||") && !/localStorage|sessionStorage|indexedDB/.test(kodPretrage));
+      }
+
       // ── utisak sa pulta (korak 13) ──
       {
         const PL = await import("../src/lib/pult-logika.js");

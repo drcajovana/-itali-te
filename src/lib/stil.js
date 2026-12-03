@@ -11,8 +11,8 @@ export const stil = {
   okvirno: `${dodir} min-h-12 w-full rounded-full border border-linija bg-povrsina px-5 py-3 text-base font-semibold text-bordo sm:w-auto`,
   // „providno": prozirnija bordo, istaknuto ali slabije od pune (uklanjanje sa police)
   providno: `${dodir} min-h-12 w-full rounded-full bg-bordo/70 px-5 py-3 text-base font-semibold text-white hover:bg-bordo/85 sm:w-auto`,
-  // „nazad" (DugmeNazad.jsx): pilula na površini sa strelicom
-  nazad: "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-povrsina py-2 pl-3 pr-4 text-sm font-semibold text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
+  // „nazad" (DugmeNazad.jsx): pilula sa strelicom u bordo krugu
+  nazad: "inline-flex min-h-11 items-center gap-2.5 rounded-full border border-linija bg-povrsina py-1.5 pl-1.5 pr-5 text-[15px] font-semibold text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
   // pilule (prototip: .pilula): manje dugme u redu karte
   pilula: `${dodir} min-h-11 flex-1 rounded-full bg-pozadina px-4 py-2 text-sm font-medium text-mastilo hover:bg-bordo-svetla`,
   pilulaPuna: `${dodir} min-h-11 flex-1 rounded-full bg-bordo px-4 py-2 text-sm font-medium text-white hover:bg-bordo-tamna`,

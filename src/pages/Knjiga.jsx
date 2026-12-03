@@ -28,7 +28,12 @@ function Red({ naziv, children }) {
 function Nazad() {
   const navigate = useNavigate();
   const lokacija = useLocation();
-  return <DugmeNazad natpis={T.nazad} onClick={() => (lokacija.key === "default" ? navigate("/") : navigate(-1))} />;
+  // pt-4: da preliv ispod zaglavlja ne prekrije vrh dugmeta
+  return (
+    <div className="pt-4">
+      <DugmeNazad natpis={T.nazad} onClick={() => (lokacija.key === "default" ? navigate("/") : navigate(-1))} />
+    </div>
+  );
 }
 
 function KnjigaSadrzaj({ id }) {
