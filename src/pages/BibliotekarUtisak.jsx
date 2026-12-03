@@ -154,7 +154,7 @@ export default function BibliotekarUtisak() {
         {clan ? (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold">{popuni(T.clan.izabran, { ime: clan.ime, karta: clan.broj_kartice })}</p>
-            <button type="button" onClick={drugiClan} className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
+            <button type="button" onClick={drugiClan} className={stil.malo}>
               {T.clan.promeni}
             </button>
           </div>
@@ -187,7 +187,7 @@ export default function BibliotekarUtisak() {
                   setKnjiga(null);
                   setVec(false);
                 }}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-bordo underline"
+                className={stil.malo}
               >
                 {T.knjiga.promeni}
               </button>

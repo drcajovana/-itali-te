@@ -44,7 +44,7 @@ function TudjiUtisak({ u }) {
         </div>
       )}
       {u.spojler && u.tekst && otkriven && (
-        <button type="button" onClick={() => setOtkriven(false)} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
+        <button type="button" onClick={() => setOtkriven(false)} className={`${stil.malo} mt-2`}>
           {T.tudji.sakrijSpojler}
         </button>
       )}

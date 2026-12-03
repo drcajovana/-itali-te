@@ -37,7 +37,7 @@ export default function UtisakCitaoca({ utisak, knjiga }) {
         </div>
       )}
       {utisak.spojler && utisak.tekst && otkriven && (
-        <button type="button" onClick={() => setOtkriven(false)} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-bordo underline">
+        <button type="button" onClick={() => setOtkriven(false)} className={`${stil.malo} mt-2`}>
           {T.sakrijSpojler}
         </button>
       )}

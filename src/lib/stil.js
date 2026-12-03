@@ -13,6 +13,9 @@ export const stil = {
   providno: `${dodir} min-h-12 w-full rounded-full bg-bordo/70 px-5 py-3 text-base font-semibold text-white hover:bg-bordo/85 sm:w-auto`,
   // „nazad" (DugmeNazad.jsx): pilula sa strelicom u bordo krugu
   nazad: "inline-flex min-h-11 items-center gap-2.5 rounded-full border border-linija bg-povrsina py-1.5 pl-1.5 pr-5 text-[15px] font-semibold text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
+  // mala dugmad uz tekst („Detalji", „Sakrij spojler", „Promeni"): bordo pilula; „maloTiho" je mirnija (prijava sadržaja)
+  malo: "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-bordo-svetla px-4 text-sm font-semibold text-bordo transition hover:brightness-95 active:scale-[.97]",
+  maloTiho: "inline-flex min-h-11 items-center rounded-full border border-linija bg-povrsina px-4 text-sm font-medium text-mastilo-2 transition hover:bg-bordo-svetla active:scale-[.97]",
   // pilule (prototip: .pilula): manje dugme u redu karte
   pilula: `${dodir} min-h-11 flex-1 rounded-full bg-pozadina px-4 py-2 text-sm font-medium text-mastilo hover:bg-bordo-svetla`,
   pilulaPuna: `${dodir} min-h-11 flex-1 rounded-full bg-bordo px-4 py-2 text-sm font-medium text-white hover:bg-bordo-tamna`,

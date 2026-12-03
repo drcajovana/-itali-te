@@ -55,7 +55,7 @@ export default function PrijaviStavku({ tip, stavkaId }) {
         type="button"
         onClick={() => setOtvoreno(true)}
         aria-label={tip === "utisak" ? T.dugmeUtisak : T.dugmePreporuka}
-        className="inline-flex min-h-11 items-center text-sm font-medium text-mastilo-2 underline"
+        className={stil.maloTiho}
       >
         {T.dugme}
       </button>

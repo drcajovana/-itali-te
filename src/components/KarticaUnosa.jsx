@@ -121,8 +121,11 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
             />
             <p role="status" className="min-w-0 flex-1 text-base font-medium">
               {sacuvano.primerci ? T.sacuvanoPrimerci : T.sacuvano} <span className="font-semibold">{sacuvano.naslov}</span>{" "}
-              <a href={adresaZaOtvaranje({ id: sacuvano.id, naslov: sacuvano.naslov, isbn: sacuvano.isbn })} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-bordo underline">
+              <a href={adresaZaOtvaranje({ id: sacuvano.id, naslov: sacuvano.naslov, isbn: sacuvano.isbn })} target="_blank" rel="noopener noreferrer" className={stil.malo}>
                 {T.otvori}
+                <svg viewBox="0 0 24 24" className="size-4 flex-none fill-none stroke-current stroke-[2.4]" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9.5 6l6 6-6 6" />
+                </svg>
               </a>
             </p>
           </div>

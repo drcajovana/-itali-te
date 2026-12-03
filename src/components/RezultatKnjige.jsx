@@ -123,9 +123,12 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
         {izdavac && <p className="text-xs text-mastilo-2 first-letter:uppercase">{izdavac}</p>}
 
         {izBaze && (
-          <div className="mt-1">
-            <Link to={`/knjiga/${knjiga.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-bordo underline">
+          <div className="mt-2">
+            <Link to={`/knjiga/${knjiga.id}`} className={stil.malo}>
               {T.knjiga.detalji}
+              <svg viewBox="0 0 24 24" className="size-4 flex-none fill-none stroke-current stroke-[2.4]" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9.5 6l6 6-6 6" />
+              </svg>
             </Link>
           </div>
         )}
