@@ -117,7 +117,8 @@ try {
   const SLIKA31 = fajlovi.filter((f) => /^0031_/.test(f));
   const STRANA32 = fajlovi.filter((f) => /^0032_/.test(f));
   const REDOSLED33 = fajlovi.filter((f) => /^0033_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x))) await pusti(f);
+  const STRANE34 = fajlovi.filter((f) => /^0034_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2205,6 +2206,28 @@ try {
   r = await kao("authenticated", UA, "update public.polica set napredak = 10 where id = $1 returning redosled", [p33a]);
   ok(!r.greska && r.redovi[0]?.redosled === 2, "izmena drugog polja (napredak) ne dira redosled", r.greska?.message ?? r.redovi);
   ok((await db.query("select has_function_privilege('anon', 'privatno.polica_redosled_bu()', 'execute') as a")).rows[0].a === false, "okidač za redosled nije dostupan anon-u", null);
+
+  // ───────── 0034: pretraga po stranama ─────────
+  faza("0034: trazi_knjige po stranama (preskoci); isti uslovi i prava kao pre");
+  const politikePre34 = await otisak32();
+  for (const f of STRANE34) await pusti(f);
+  for (const f of STRANE34) await pusti(f); // idempotentna
+  ok((await otisak32()) === politikePre34, "0034: nijedna politika nije dodata, izbrisana ni izmenjena (i posle drugog puštanja)");
+  await db.query("insert into knjige (naslov, izvor) select 'Stranica proba', 'fond' from generate_series(1, 45)"); // isti naslov: redosled odlučuje id
+  const strana34 = (najvise, preskoci) => kao("authenticated", UA, "select id from public.trazi_knjige('stranica proba', $1, $2)", [najvise, preskoci]);
+  const s34 = [await strana34(21, 0), await strana34(21, 20), await strana34(21, 40)];
+  ok(s34.map((x) => x.redovi?.length).join() === "21,21,5", "0034: strane po 20 (uz jednu knjigu više) daju 21, 21 i 5 redova od 45", s34.map((x) => x.greska?.message ?? x.redovi?.length));
+  ok(new Set(s34.flatMap((x) => (x.redovi ?? []).slice(0, 20).map((k) => k.id))).size === 45, "0034: kroz strane se vidi svih 45 knjiga, bez ponavljanja");
+  r = await kao("authenticated", UA, "select id from public.trazi_knjige('stranica proba')");
+  ok(!r.greska && r.redovi.length === 20, "0034: poziv samo sa upitom (stara aplikacija) i dalje vraća 20", r.greska?.message ?? r.redovi?.length);
+  r = await strana34(21, -5);
+  ok(!r.greska && r.redovi.length === 21 && r.redovi[0].id === s34[0].redovi[0].id, "0034: negativno preskakanje se računa kao nula", r.greska?.message ?? r.redovi?.length);
+  r = await strana34(1000, 0);
+  ok(!r.greska && r.redovi.length === 45, "0034: granica po pozivu ostaje najviše 50", r.greska?.message ?? r.redovi?.length);
+  r = await kao("anon", null, "select * from public.trazi_knjige('stranica proba', 5, 0)");
+  ok(nemaPrava(r), "0034: anon ne sme da zove trazi_knjige", r.greska?.message ?? r.redovi);
+  const broj34 = (await db.query("select count(*)::int n from pg_proc where proname = 'trazi_knjige'")).rows[0].n;
+  ok(broj34 === 1, "0034: postoji samo jedna funkcija trazi_knjige (stara sa dva argumenta je uklonjena)", broj34);
 
   // ───────── opšte ─────────
   faza("Opšta pravila");

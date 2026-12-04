@@ -42,6 +42,9 @@ fajlovi nemaju ni ćirilicu ni latinične rečenice.
 i `/inter`; promenljiva težina; samo podskupovi cyrillic, cyrillic-ext, latin, latin-ext). Nikakvih zahteva ka Google-u
 (ni `index.html`, ni CSS ne smeju da pominju fonts.googleapis.com). Bricolage Grotesque iz prototipa nema ćirilicu i ne koristi se.
 
+**Pretraga po stranama** (0034, 2026-12-03): pretraga pokazuje po 20 knjiga i dugme „Prikaži još” (`stranaPretrage`). Izbori knjige
+(preporuka, utisak sa pulta) i provera duplikata uzimaju samo prvih 20.
+
 **Pretraga i ime pismom-neutralni:** knjige se traže u bazi (`trazi_knjige` → `privatno.norm_tekst`),
 koja izjednačava ćirilicu i latinicu, pa klijent ne poredi tekst sam. Gde baza ne normalizuje
 (pretraga članova po imenu) upit se šalje u oba pisma (`src/lib/pismo.js`). Nadimak „Ime P." radi i za

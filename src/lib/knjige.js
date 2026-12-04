@@ -12,10 +12,19 @@ import { redZaUpis, urediPotvrdu } from "./red-knjige.js";
 
 // 1. Naša baza. Normalizaciju teksta (ćirilica/latinica) radi baza, u funkciji
 // trazi_knjige, preko privatno.norm_tekst.
-export async function pretraziNasuBazu(upit) {
-  const { data, error } = await supabase.rpc("trazi_knjige", { upit, najvise: 20 });
+export const PRETRAGA_PO_STRANI = 20;
+
+export async function pretraziNasuBazu(upit, { preskoci = 0, najvise = PRETRAGA_PO_STRANI } = {}) {
+  // preskoci se šalje samo za sledeće strane, pa prva strana radi i pre migracije 0034
+  const { data, error } = await supabase.rpc("trazi_knjige", { upit, najvise, ...(preskoci > 0 ? { preskoci } : {}) });
   if (error) throw error;
   return data ?? [];
+}
+
+// Jedna strana pretrage („Прикажи још"): traži se jedna knjiga više, da se zna ima li još.
+export async function stranaPretrage(upit, preskoci = 0) {
+  const redovi = await pretraziNasuBazu(upit, { preskoci, najvise: PRETRAGA_PO_STRANI + 1 });
+  return { rezultati: redovi.slice(0, PRETRAGA_PO_STRANI), ima: redovi.length > PRETRAGA_PO_STRANI };
 }
 
 // 2. Google Books (preko api/pretraga-google.js). Server prepoznaje ISBN u slobodnom upitu.

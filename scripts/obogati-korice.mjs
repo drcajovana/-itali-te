@@ -30,8 +30,8 @@ import { tipSlike } from "../api/_lib/slika.js";
 import { preuzmi } from "../api/_lib/bezbedan-fetch.js";
 import { BUCKET_KORICE, putanjaKorice } from "../src/lib/korica-slika.js";
 import {
-  DELFI_NAJVISE_STRANICA, DELFI_PO_STRANI, IZDAVACI, KORISNICKI_AGENT, OL_PAUZA_MS, PAUZA_MS, VERZIJA_PRAVILA, adreseIzRezultata, adreseIzSitemapa, adreseOpenLibrary, adreseSitemapa, adreseZaKnjigu, alternativneKorice, imeIzdavacaZaIzvestaj, indeksSitemapa, izdavacKljuc, izdavacOdgovara, jeKonacno, jePrekid, prosireneAdrese,
-  adreseIzPretrageKorisna, istiIsbnKorisna, podaciKorisna, adreseSlikaDelfi, izaberiProizvodDelfi, slikaDomenIzdavaca, slikaJeUpotrebljiva, statusIzGreske, stranicaOdgovara, upitZaDelfi,
+  DELFI_NAJVISE_STRANICA, DELFI_PO_STRANI, IZDAVACI, KORISNICKI_AGENT, OL_PAUZA_MS, PAUZA_MS, VERZIJA_PRAVILA, adreseIzRezultata, adreseIzSitemapa, adreseOpenLibrary, adreseSitemapa, adreseZaKnjigu, alternativneKorice, imeIzdavacaZaIzvestaj, indeksSitemapa, izdavacKljuc, izdavacOdgovara, jeKonacno, jePrekid, prosireneAdrese, sireAdrese,
+  adreseIzPretrageKorisna, istiIsbnKorisna, podaciKorisna, adreseSlikaDelfi, izaberiProizvodDelfi, slikaDomenIzdavaca, slikaJeUpotrebljiva, statusIzGreske, stranicaOdgovara, upitiZaDelfi,
 } from "../src/lib/korice-izdavaci.js";
 
 const URL_ = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
@@ -187,25 +187,30 @@ async function adreseIzPretrage(k, CFG) {
   }
 }
 
-// Delfi knjižare: jedan zahtev (najviše dva) po knjizi vraća proizvode sa ISBN-om i adresama slika; prihvata se samo isti ISBN.
+// Delfi knjižare: pretraga naslova (pa po potrebi najviše dva kraća upita) vraća proizvode sa ISBN-om i adresama slika; prihvata se samo isti ISBN.
 async function obradiDelfi(k, CFG) {
-  const upit = upitZaDelfi(k.naslov);
-  if (!upit) return { stanje: "nije_nadjeno", razlog: "naslov je prekratak za pretragu" };
+  // knjiga bez ISBN-a se poklapa po naslovu i autoru, pa za nju samo ceo glavni naslov (kraći upit bi mogao da pogodi drugu knjigu)
+  const upiti = k.isbn ? upitiZaDelfi(k.naslov) : upitiZaDelfi(k.naslov).slice(0, 1);
+  if (!upiti.length) return { stanje: "nije_nadjeno", razlog: "naslov je prekratak za pretragu" };
   let proizvodi = [];
   let izbor = { ok: false, razlog: "nema rezultata kod Delfija za naslov" };
-  for (let strana = 0; strana < DELFI_NAJVISE_STRANICA; strana++) {
-    let odgovor;
-    try {
-      const o = await preuzmiPoliticno(CFG.pretraga(upit, strana * DELFI_PO_STRANI), { accept: "application/json", tipovi: ["application/json"], najviseBajtova: 1_500_000 });
-      odgovor = JSON.parse(o.telo)?.data;
-    } catch (e) {
-      if (e instanceof Prekid) throw e;
-      return { stanje: "greska", razlog: `pretraga ne odgovara (${String(e?.message ?? e).slice(0, 80)})` };
+  for (const [i, upit] of upiti.entries()) {
+    // glavni naslov: do dve strane rezultata; kraći upiti: samo prva
+    for (let strana = 0; strana < (i === 0 ? DELFI_NAJVISE_STRANICA : 1); strana++) {
+      let odgovor;
+      try {
+        const o = await preuzmiPoliticno(CFG.pretraga(upit, strana * DELFI_PO_STRANI), { accept: "application/json", tipovi: ["application/json"], najviseBajtova: 1_500_000 });
+        odgovor = JSON.parse(o.telo)?.data;
+      } catch (e) {
+        if (e instanceof Prekid) throw e;
+        return { stanje: "greska", razlog: `pretraga ne odgovara (${String(e?.message ?? e).slice(0, 80)})` };
+      }
+      const stranica = odgovor?.products ?? [];
+      proizvodi = proizvodi.concat(stranica);
+      izbor = izaberiProizvodDelfi(k, proizvodi);
+      if (izbor.ok || stranica.length < DELFI_PO_STRANI) break;
     }
-    const stranica = odgovor?.products ?? [];
-    proizvodi = proizvodi.concat(stranica);
-    izbor = izaberiProizvodDelfi(k, proizvodi);
-    if (izbor.ok || stranica.length < DELFI_PO_STRANI) break;
+    if (izbor.ok) break;
   }
   if (!izbor.ok) return { stanje: proizvodi.length ? "ne_odgovara" : "nije_nadjeno", razlog: izbor.razlog };
 
@@ -276,11 +281,13 @@ async function obradi(k, CFG, indeks, { bezOpenLibrary = false } = {}) {
   const tacne = poPretrazi ? await adreseIzPretrage(k, CFG) : adreseZaKnjigu(k.naslov, indeks);
   // prošireno pogađanje (serije, deo prvi/drugi, ćirilica/latinica) samo za sitemap, i samo ako ceo naslov nije dao prihvaćenu stranicu; traži ISBN
   const prosirene = !poPretrazi && k.isbn ? prosireneAdrese(k.naslov, indeks, tacne) : [];
-  const adrese = [...tacne, ...prosirene];
+  // pa po rečima naslova (serija izostavljena iz adrese, drugačiji red reči); takođe samo uz ISBN
+  const sire = !poPretrazi && k.isbn ? sireAdrese(k.naslov, indeks, [...tacne, ...prosirene]) : [];
+  const adrese = [...tacne, ...prosirene, ...sire];
   let razlogNeodgovara = null;
 
   for (const adresa of adrese) {
-    const pogodjena = prosirene.includes(adresa);
+    const pogodjena = prosirene.includes(adresa) || sire.includes(adresa);
     let stranica;
     try {
       stranica = await izvuciIzLinka(adresa, { preuzmiFn: preuzmiPoliticno });

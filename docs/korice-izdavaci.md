@@ -59,6 +59,8 @@ kvačica), a prihvata se **samo proizvod sa istim ISBN-om** (Delfi ima više izd
 sve reči autora. Slika: xl, pa l, pa m (samo `/_img/...` na delfi.rs, bez zamenskih slika). Izveštaj upozorava kad ista slika stigne za više knjiga (moguća zamenska slika).
 Upis (`--upisi`) tek posle provere uzorka.
 
+Kraći upiti (od 2026-12-03, `upitiZaDelfi`): ako ceo glavni naslov ne vrati isti ISBN, probaju se još najviše dva kraća upita (naslov toma, deo pre broja ili tačke), samo prva strana rezultata, i samo za knjige sa ISBN-om.
+
 ## Režim „sve" (--izdavac=sve)
 `npm run admin:obogati-korice -- --izdavac=sve --limit=30` (probno), pa `--upisi`. Uzima SVE knjige iz fonda bez korice (`korice_url is null`, bez spojenih) koje imaju ISBN, i za svaku redom:
 1. **sajt njenog izdavača** (samo uključeni izdavači iz tabele iznad; izdavač se prepoznaje po nazivu iz baze),
@@ -76,6 +78,7 @@ nije nađeno), tabela po izdavaču i spisak izdavača BEZ podrške u skripti (ka
 2. Prošireno (verzija pravila 3), samo ako 1. nije dalo prihvaćenu stranicu: serija sa brojem (`Knj. 3, Materinstvo` → `…-3-materinstvo`), `Deo 1`/`Deo 2` (→ `…-deo-prvi`/`…-deo-drugi`) i varijante po pismu
    (`…-cirilica`, `…-latinica`). Adresa se uzima samo ako postoji u sitemap-u (ne izmišlja se), najviše tri po knjizi, a stranica se prihvata **samo po ISBN-u**: knjige iz iste serije imaju skoro isti naslov.
 3. Ako izabrana slika ne može da se preuzme (npr. prevelika), probaju se najviše dve druge predložene sa iste stranice (`alternativneKorice`).
+3a. Po rečima naslova (verzija pravila 4, `sireAdrese`), posle 1. i 2.: adrese koje sadrže reči naslova ili naslova toma (serija izostavljena iz adrese, drugačiji red reči), najviše tri. Prihvata se SAMO isti ISBN. Isto pravilo važi za sve izdavače sa sitemap-om.
 4. Stanja „nije nađeno" i „ne odgovara" pamte verziju pravila, pa se posle proširenja ponovo pokušavaju; „upisano" se nikad ne ponavlja.
 
 ### Vulkan (2026-11-20)
@@ -88,3 +91,7 @@ nije nađeno), tabela po izdavaču i spisak izdavača BEZ podrške u skripti (ka
 ## Slike Lagune
 Slike su na CDN-u **laguna.oozmi-cdn.com**. Taj domen je dozvoljen **samo u ovoj skripti** (`slikeDomeni`), ne i u opštoj beloj listi (`api/_lib/bela-lista.js`, `privatno.domeni_korica`),
 jer se slika preuzima u naš Storage i u `korice_url` ide naša adresa. `robots.txt` tog domena se proverava kao za svaki drugi.
+
+## Jednokratni upis drugog izdanja (2026-12-04)
+
+Po odluci vlasnice upisane su 54 korice za Vulkanove knjige iz drugog izdanja (isti naslov i izdavač, drugi ISBN): 49 sa Delfija, 5 iz naše baze. Vlasnica ih je prethodno videla na pregledu. Spisak za vraćanje: `uvoz/vulkan-predlozi/upisano.json`. Skripta i dalje prihvata samo isti ISBN; za svako novo odstupanje potrebna je nova potvrda.

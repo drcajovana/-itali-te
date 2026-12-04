@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import RezultatKnjige from "../components/RezultatKnjige.jsx";
 import { porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
-import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, pretraziNasuBazu } from "../lib/knjige.js";
+import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, stranaPretrage } from "../lib/knjige.js";
 import { priseti, zapamti } from "../lib/pretraga-pamcenje.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -58,7 +58,8 @@ export default function Pretraga() {
   const polazniUpit = (parametri.get("upit") ?? "").trim();
   const [upit, setUpit] = useState(ranije?.upit ?? polazniUpit);
   const [trazi, setTrazi] = useState(false);
-  const [nase, setNase] = useState(ranije?.nase ?? null); // { upit, rezultati }
+  const [nase, setNase] = useState(ranije?.nase ?? null); // { upit, rezultati, ima }
+  const [jos, setJos] = useState({ trazi: false, greska: null }); // sledeća strana naše baze
   const [greskaNase, setGreskaNase] = useState(ranije?.greskaNase ?? null);
   // 2. Google Books
   const [google, setGoogle] = useState(ranije?.google ?? MIRNO);
@@ -75,9 +76,10 @@ export default function Pretraga() {
     if (q.length < 2) return setGreskaNase(T.prekratko);
     setTrazi(true);
     setNase(null);
+    setJos({ trazi: false, greska: null });
     setGoogle(MIRNO);
     try {
-      setNase({ upit: q, rezultati: await pretraziNasuBazu(q) });
+      setNase({ upit: q, ...(await stranaPretrage(q)) });
     } catch (err) {
       console.error("pretraga baze:", err);
       setGreskaNase(porukaGreske(err));
@@ -88,6 +90,21 @@ export default function Pretraga() {
   function pretrazi(e) {
     e.preventDefault();
     if (!trazi) izvrsiPretragu(upit.trim());
+  }
+
+  async function prikaziJos() {
+    const polazno = nase;
+    setJos({ trazi: true, greska: null });
+    try {
+      const strana = await stranaPretrage(polazno.upit, polazno.rezultati.length);
+      const vec = new Set(polazno.rezultati.map((k) => k.id));
+      // ako je u međuvremenu pokrenuta druga pretraga, ova strana se odbacuje
+      setNase((sada) => (sada === polazno ? { ...polazno, rezultati: [...polazno.rezultati, ...strana.rezultati.filter((k) => !vec.has(k.id))], ima: strana.ima } : sada));
+      setJos({ trazi: false, greska: null });
+    } catch (err) {
+      console.error("pretraga baze, sledeća strana:", err);
+      setJos({ trazi: false, greska: porukaGreske(err) });
+    }
   }
 
   useEffect(() => {
@@ -193,6 +210,12 @@ export default function Pretraga() {
       {nase && (
         <Odeljak naslov={T.nase.naslov}>
           {nase.rezultati.length ? <Lista rezultati={nase.rezultati} onDodaj={dodaj} /> : <p className="mt-2 text-base text-mastilo-2">{T.nase.nema}</p>}
+          {nase.ima && (
+            <button type="button" onClick={prikaziJos} disabled={jos.trazi} className={`${stil.okvirno} mt-3`}>
+              {jos.trazi ? T.trazi : T.nase.jos}
+            </button>
+          )}
+          <Greska poruka={jos.greska} />
         </Odeljak>
       )}
 

@@ -270,7 +270,7 @@ export function adreseZaKnjigu(naslov, indeks) {
 // Za knjige čiju adresu ne pogodi ceo naslov: serije sa brojem („Od mama za mame. Knj. 3, Materinstvo" → od-mama-za-mame-3-materinstvo),
 // „Deo 1" i „Deo 2" (…-deo-prvi, …-deo-drugi) i varijante po pismu (…-cirilica, …-latinica). Adresa se uzima samo ako POSTOJI u sitemap-u, a
 // stranica se prihvata samo ako se poklopi ISBN (ne naslov): knjige iz iste serije imaju skoro isti naslov, pa naslov nije dovoljan.
-export const VERZIJA_PRAVILA = 3; // 3: dodate duže adrese koje počinju naslovom ili se njime završavaju
+export const VERZIJA_PRAVILA = 4; // 4: adrese po rečima naslova (sireAdrese) i kraći upiti kod Delfija (upitiZaDelfi)
 const REDNI = ["prvi", "drugi", "treci", "cetvrti", "peti", "sesti", "sedmi", "osmi", "deveti", "deseti"];
 export const NAJVISE_PROSIRENIH = 3;
 
@@ -300,6 +300,45 @@ export function prosireneAdrese(naslov, indeks, vecProbane = []) {
     for (const [, a] of duze) trazeni.add(a);
   }
   return [...trazeni].filter((a) => !vecProbane.includes(a)).slice(0, NAJVISE_PROSIRENIH);
+}
+
+// ───── pogađanje po rečima (verzija pravila 4) ─────
+// Adresa na sajtu često nema ceo naslov iz kataloga: serija je izostavljena („Vranino obeležje. Knj. 1; Crno krilo" → crno-krilo), broj je napisan
+// rečju ili je drugačiji red reči. Traže se adrese koje sadrže reči naslova (ili naslova toma). I ovde se stranica prihvata SAMO po ISBN-u.
+export const NAJVISE_SIRIH = 3;
+const NEBITNE_RECI = new Set(["knj", "knjiga", "deo", "dio", "tom", "br", "epizoda", "the", "and", "za", "na", "od", "do", "se", "je", "li", "to", "i", "u", "o", "a", "s", "sa"]);
+// „Knj. 2, …", „[Бр. 2], …", „Епизода 7, …": ono posle broja je naslov toma
+const NASLOV_TOMA = /(?:knj(?:iga)?\.?|deo|dio|tom|sv\.?|br\.?|epizoda)\s*\d{1,3}\]?\s*[,;.:]\s*(.+)$/i;
+const bitneReci = (t) => slug(t).split("-").filter((r) => r.length > 1 && !NEBITNE_RECI.has(r) && !/^\d+$/.test(r));
+const recniSpiskovi = new WeakMap(); // indeks → reči svake adrese (računa se jednom po sitemap-u)
+
+function recniSpisak(indeks) {
+  if (!recniSpiskovi.has(indeks)) {
+    recniSpiskovi.set(indeks, [...indeks].map(([s, adresa]) => ({ adresa, reci: new Set(s.split("-")), broj: s.split("-").filter((r) => !NEBITNE_RECI.has(r) && !/^\d+$/.test(r)).length })));
+  }
+  return recniSpiskovi.get(indeks);
+}
+
+export function sireAdrese(naslov, indeks, vecProbane = []) {
+  const glavni = normTekst(String(naslov ?? "").normalize("NFC")).split(/\s+\/\s+/)[0];
+  const delovi = [glavni.split(/\s+:\s+/)[0], NASLOV_TOMA.exec(glavni)?.[1], glavni.split(/\.\s+/)[0]];
+  const ocene = new Map();
+  for (const deo of new Set(delovi.filter(Boolean))) {
+    const trazene = bitneReci(deo);
+    if (!trazene.length || (trazene.length === 1 && trazene[0].length < 6)) continue; // jedna kratka reč pogađa previše adresa
+    for (const x of recniSpisak(indeks)) {
+      const pogodaka = trazene.filter((r) => x.reci.has(r)).length;
+      const udeo = pogodaka / trazene.length;
+      if (pogodaka !== trazene.length && !(trazene.length >= 3 && udeo >= 0.75)) continue;
+      const ocena = udeo + pogodaka / Math.max(x.broj, 1);
+      if (ocena > (ocene.get(x.adresa) ?? 0)) ocene.set(x.adresa, ocena);
+    }
+  }
+  return [...ocene]
+    .filter(([a]) => !vecProbane.includes(a))
+    .sort((x, y) => y[1] - x[1])
+    .slice(0, NAJVISE_SIRIH)
+    .map(([a]) => a);
 }
 
 const reci = (t) => normTekst(String(t ?? "").normalize("NFC")).replace(/[^a-z0-9]+/g, " ").trim();
@@ -350,6 +389,18 @@ const glavniNaslov = (t) => String(t ?? "").split(/\s+[:/]\s+/)[0];
 export function upitZaDelfi(naslov) {
   const u = normTekst(glavniNaslov(naslov).normalize("NFC")).replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80).trim();
   return u.length >= 3 ? u : "";
+}
+
+// Upiti redom: glavni naslov, pa (ako njime nema istog ISBN-a) najviše dva kraća: naslov toma, deo pre broja ili pre tačke, poslednja rečenica.
+// Delfi traži ceo upit, pa serija i broj toma ispred pravog naslova često ne daju ništa. Kraći upiti se koriste samo uz poklapanje po ISBN-u.
+export const NAJVISE_KRACIH_UPITA = 2;
+export function upitiZaDelfi(naslov) {
+  const prvi = upitZaDelfi(naslov);
+  const glavni = normTekst(String(naslov ?? "").normalize("NFC")).split(/\s+[:/]\s+/)[0];
+  const tom = /^(.*?)[.,]?\s*\[?(?:knj(?:iga)?\.?|deo|dio|tom|sv\.?|br\.?|epizoda)\s*\d{1,3}\]?\s*[,;.:]?\s*(.*)$/i.exec(glavni);
+  const delovi = [tom?.[2], tom?.[1], glavni.split(/[.;[(=]/)[0], glavni.split(/[.;]\s+/).at(-1)];
+  const kraci = [...new Set(delovi.map((d) => upitZaDelfi(d ?? "")).filter((u) => u.length >= 5 && u !== prvi))].slice(0, NAJVISE_KRACIH_UPITA);
+  return [...(prvi ? [prvi] : []), ...kraci];
 }
 
 // ISBN-13 proizvoda: atribut ISBN i/ili barcode (samo ako je ispravan ISBN-13 koji počinje sa 978 ili 979; ostali barkodovi su EAN-i drugih artikala).
