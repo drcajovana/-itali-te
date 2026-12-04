@@ -6,30 +6,18 @@ import { urediPotvrdu } from "../lib/red-knjige.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 import Korica from "./Korica.jsx";
+import PlociceStanja from "./PlociceStanja.jsx";
 
-const STATUSI = ["zelim", "citam", "procitano"];
 const T = tekst.pretraga;
 
 const polje = `${stil.polje} mt-1`;
 
-// Izbor stanja police: tri jasna dugmeta u jednom redu (umesto padajuće liste).
+// Izbor stanja police: iste tri pločice kao na stranici knjige.
 function IzborStanja({ status, onPromena }) {
   return (
     <div>
       <p className="mb-1.5 text-sm font-medium text-mastilo-2">{T.polica.dodajKao}</p>
-      <div role="group" aria-label={T.polica.dodajKao} className="grid grid-cols-3 gap-1 rounded-full bg-pozadina p-1">
-        {STATUSI.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={status === s}
-            onClick={() => onPromena(s)}
-            className="flex min-h-11 items-center justify-center rounded-full px-2 text-[14.5px] font-semibold text-mastilo-2 transition aria-pressed:bg-bordo aria-pressed:text-white"
-          >
-            {T.polica.kratko[s]}
-          </button>
-        ))}
-      </div>
+      <PlociceStanja oznaka={T.polica.dodajKao} natpisi={T.polica.kratko} izabrano={status} onIzbor={onPromena} />
     </div>
   );
 }

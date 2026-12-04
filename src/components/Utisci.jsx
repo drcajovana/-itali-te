@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Avatar from "./Avatar.jsx";
 import PrijaviStavku from "./PrijaviStavku.jsx";
 import Sklopivo from "./Sklopivo.jsx";
 import { useAuth } from "../lib/auth-context.js";
@@ -19,11 +20,13 @@ function TudjiUtisak({ u }) {
   const zamagljen = u.spojler && Boolean(u.tekst) && !otkriven;
   return (
     <li className={stil.karta}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[14.5px] font-semibold tracking-tight">{u.autor || T.tudji.autorBezImena}</span>
+      <div className="flex items-center gap-3">
+        <Avatar id={u.clan_id} nadimak={u.autor ?? ""} velicina="sitna" />
+        <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold tracking-tight">{u.autor || T.tudji.autorBezImena}</span>
         {u.ocena != null && (
-          <span className="font-naslov text-[15px] font-bold tracking-[-0.03em] text-bordo" title={opisOcene(u.ocena)}>
-            {opisOcene(u.ocena)}
+          <span className="flex-none rounded-full bg-bordo-svetla px-3 py-1 text-[13px] font-bold tabular-nums text-bordo" title={opisOcene(u.ocena)}>
+            <span aria-hidden="true">{T.ocenaKratko.replace("{ocena}", String(u.ocena))}</span>
+            <span className="sr-only">{opisOcene(u.ocena)}</span>
           </span>
         )}
       </div>
@@ -40,7 +43,12 @@ function TudjiUtisak({ u }) {
           </p>
           {zamagljen && (
             <button type="button" onClick={() => setOtkriven(true)} className="relative col-start-1 row-start-1 flex min-h-11 items-center justify-center rounded-mali text-center text-sm font-semibold text-bordo">
-              <span className="rounded-full bg-pozadina px-3 py-1.5">{T.tudji.spojler}</span>
+              <span className="flex w-full items-center justify-center gap-2 rounded-srednji bg-pozadina px-3 py-2">
+                <svg viewBox="0 0 24 24" className="size-5 flex-none fill-none stroke-current stroke-[1.7]" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 4l16 16M10 6.2A9.7 9.7 0 0112 6c5.5 0 9 6 9 6a15 15 0 01-2.6 3.2M6.3 7.8C4.2 9.4 3 12 3 12s3.5 6 9 6c1.3 0 2.5-.3 3.5-.8M10 10a2.8 2.8 0 004 4" />
+                </svg>
+                {T.tudji.spojler}
+              </span>
             </button>
           )}
         </div>
@@ -198,7 +206,7 @@ export default function Utisci({ knjigaId, naPromenjeno, children }) {
         {T.spojler}
       </label>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 sm:justify-center">
         <button type="submit" disabled={zauzet} className={stil.veliko}>
           {zauzet ? T.cuvam : T.sacuvaj}
         </button>
@@ -238,23 +246,26 @@ export default function Utisci({ knjigaId, naPromenjeno, children }) {
             {moj.uneo_bibliotekar_id && <p className="rounded-srednji bg-pozadina px-3 py-2 text-sm text-mastilo-2">{T.zapisanNaPultu}</p>}
             {moj.tekst && <p className="whitespace-pre-line border-l-2 border-bordo-svetla pl-3 text-sm leading-[1.55]">{moj.tekst}</p>}
             {!potvrda ? (
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={zauzet} onClick={() => setUredjuje(true)} className={stil.okvirno}>
+              <div className="flex items-center justify-between gap-3">
+                <button type="button" disabled={zauzet} onClick={() => setUredjuje(true)} className={`${stil.malo} disabled:opacity-60`}>
+                  <svg viewBox="0 0 24 24" className="size-4 flex-none fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4" />
+                  </svg>
                   {T.izmeni}
                 </button>
-                <button type="button" disabled={zauzet} onClick={() => setPotvrda(true)} className={stil.tiho}>
+                <button type="button" disabled={zauzet} onClick={() => setPotvrda(true)} className={stil.veza}>
                   {T.obrisi}
                 </button>
               </div>
             ) : (
-              <div role="group" aria-label={T.obrisiPitanje} className="space-y-2 rounded-srednji border border-bordo p-3">
-                <p className="text-base font-semibold">{T.obrisiPitanje}</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={zauzet} onClick={obrisi} className={stil.veliko}>
-                    {T.obrisiDa}
-                  </button>
-                  <button type="button" disabled={zauzet} onClick={() => setPotvrda(false)} className={stil.tiho}>
+              <div role="group" aria-label={T.obrisiPitanje} className="space-y-3 rounded-srednji bg-pozadina p-3 text-center">
+                <p className="text-sm font-medium">{T.obrisiPitanje}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" disabled={zauzet} onClick={() => setPotvrda(false)} className={`${stil.okvirno} sm:w-full`}>
                     {T.obrisiNe}
+                  </button>
+                  <button type="button" disabled={zauzet} onClick={obrisi} className={`${stil.veliko} sm:w-full`}>
+                    {T.obrisiDa}
                   </button>
                 </div>
               </div>

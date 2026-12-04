@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import DugmeNazad from "../components/DugmeNazad.jsx";
 import Korica from "../components/Korica.jsx";
@@ -32,6 +32,35 @@ function Nazad() {
   return (
     <div className="pt-4">
       <DugmeNazad natpis={T.nazad} onClick={() => (lokacija.key === "default" ? navigate("/") : navigate(-1))} />
+    </div>
+  );
+}
+
+// Opis knjige: tri reda, a „Прикажи цео опис" se pojavljuje samo kad ima još teksta.
+function Opis({ children }) {
+  const polje = useRef(null);
+  const [dugacak, setDugacak] = useState(false);
+  const [ceo, setCeo] = useState(false);
+
+  useEffect(() => {
+    const el = polje.current;
+    const posmatrac = new ResizeObserver(() => {
+      if (el.classList.contains("line-clamp-3")) setDugacak(el.scrollHeight > el.clientHeight + 1);
+    });
+    posmatrac.observe(el);
+    return () => posmatrac.disconnect();
+  }, []);
+
+  return (
+    <div className="mt-5">
+      <p ref={polje} className={`text-[15px] leading-relaxed text-mastilo-2 ${ceo ? "" : "line-clamp-3"}`}>
+        {children}
+      </p>
+      {dugacak && (
+        <button type="button" aria-expanded={ceo} onClick={() => setCeo((v) => !v)} className="inline-flex min-h-11 items-center text-sm font-semibold text-bordo">
+          {ceo ? T.opisManje : T.opisVise}
+        </button>
+      )}
     </div>
   );
 }
@@ -91,29 +120,30 @@ function KnjigaSadrzaj({ id }) {
     <>
       <Nazad />
 
-      {/* zaglavlje: korica, naslov, autor, izdavač, prosečna ocena (prototip: .list-vrh) */}
-      <div className="mt-4 flex gap-[15px]">
-        <Korica knjiga={knjiga} autor={knjiga.autor} velicina="velika" />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-naslov text-[21px] font-bold leading-[1.18] tracking-[-0.025em]">{knjiga.naslov}</h1>
-          <p className="mt-[3px] text-[13.5px] text-mastilo-2">{knjiga.autor || tekst.pretraga.knjiga.bezAutora}</p>
-          {(knjiga.izdavac || knjiga.godina || knjiga.zanrovi?.length > 0) && (
-            <p className="mt-1.5 text-[12.5px] text-mastilo-2">{[[knjiga.izdavac, knjiga.godina].filter(Boolean).join(", "), knjiga.zanrovi?.join(", ")].filter(Boolean).join(" · ")}</p>
+      {/* zaglavlje, sve u sredini: korica, naslov, autor, izdavač, prosečna ocena */}
+      <div className="mt-4 flex flex-col items-center text-center">
+        <Korica knjiga={knjiga} autor={knjiga.autor} velicina="najveca" />
+        <h1 className="mt-4 max-w-full break-words font-naslov text-[22px] font-bold leading-[1.18] tracking-[-0.025em]">{knjiga.naslov}</h1>
+        <p className="mt-1 text-sm text-mastilo-2">{knjiga.autor || tekst.pretraga.knjiga.bezAutora}</p>
+        {(knjiga.izdavac || knjiga.godina || knjiga.zanrovi?.length > 0) && (
+          <p className="mt-1 text-[12.5px] text-mastilo-2">{[[knjiga.izdavac, knjiga.godina].filter(Boolean).join(", "), knjiga.zanrovi?.join(", ")].filter(Boolean).join(" · ")}</p>
+        )}
+        <p className="mt-3" aria-label={T.ocenaNaslov}>
+          {prosek ? (
+            <span className="inline-flex items-center gap-2 rounded-full bg-bordo-svetla px-4 py-1.5 text-bordo">
+              <svg viewBox="0 0 24 24" className="size-[18px] flex-none fill-current" aria-hidden="true">
+                <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+              </svg>
+              <span className="font-naslov text-[16px] font-bold tracking-[-0.02em]">{T.ocenaVrednost.replace("{ocena}", prosek)}</span>
+              <span className="text-[11.5px] tabular-nums">({T.ocenaBroj.replace("{n}", String(ocena.broj_ocena))})</span>
+            </span>
+          ) : (
+            <span className="text-sm text-mastilo-2">{ocena === undefined ? "" : T.ocenaNema}</span>
           )}
-          <p className="mt-2" aria-label={T.ocenaNaslov}>
-            {prosek ? (
-              <>
-                <span className="font-naslov text-[17px] font-bold tracking-[-0.03em] text-bordo">{T.ocenaVrednost.replace("{ocena}", prosek)}</span>{" "}
-                <span className="text-[11.5px] tabular-nums text-mastilo-2">({T.ocenaBroj.replace("{n}", String(ocena.broj_ocena))})</span>
-              </>
-            ) : (
-              <span className="text-sm text-mastilo-2">{ocena === undefined ? "" : T.ocenaNema}</span>
-            )}
-          </p>
-        </div>
+        </p>
       </div>
 
-      {knjiga.opis && <p className="mt-5 text-[15px] leading-relaxed text-mastilo-2">{knjiga.opis}</p>}
+      {knjiga.opis && <Opis>{knjiga.opis}</Opis>}
 
       {/* korice se menjaju samo u kartici Biblioteka (Све књиге i unos), ne na stranici knjige */}
       <StanjePolice knjiga={knjiga} />

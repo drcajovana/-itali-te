@@ -25,12 +25,13 @@ function Plocica({ naslov, autor, velicina }) {
 }
 
 // Veličine iz prototipa: sitna (rezultat pretrage, 44 px), mala (mreža i redovi), glavna (kartica
-// „čitam", 76 px), velika (stranica knjige, 88 px), puna (širina kolone u mreži police).
+// „čitam", 76 px), velika (88 px), najveca (vrh stranice knjige, 128 px), puna (širina kolone u mreži police).
 const VELICINE = {
   sitna: { sirina: "w-11", px: [44, 66], naslov: "text-[8px]", bezAutora: true },
   mala: { sirina: "w-20", px: [80, 120], naslov: "text-xs" },
   glavna: { sirina: "w-[76px]", px: [76, 114], naslov: "text-xs" },
   velika: { sirina: "w-22", px: [88, 132], naslov: "text-[13px]" },
+  najveca: { sirina: "w-32", px: [128, 192], naslov: "text-base" },
   puna: { sirina: "w-full", px: [120, 180], naslov: "text-[11.5px]" },
 };
 

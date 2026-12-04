@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { bojaAvatara, inicijaliNadimka } from "../lib/citaoci-logika.js";
 import { adresaSlike } from "../lib/slika-clana.js";
 
-const VELICINE = { mala: "size-11 text-[13px]", velika: "size-14 text-lg", profil: "size-24 text-3xl" };
+const VELICINE = { sitna: "size-9 text-xs", mala: "size-11 text-[13px]", velika: "size-14 text-lg", profil: "size-24 text-3xl" };
 
 // Krug sa slikom člana, a bez nje sa inicijalima nadimka (prototip: .avatar). Boja je iz teme, po id-u člana.
 // `slika` je putanja u bucket-u; link dobija samo onaj koga Storage politika pušta. `natpis` zamenjuje inicijale

@@ -14,6 +14,8 @@ export const stil = {
   // mala dugmad uz tekst („Detalji", „Sakrij spojler", „Promeni"): bordo pilula; „maloTiho" je mirnija (prijava sadržaja)
   malo: "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-bordo-svetla px-4 text-sm font-semibold text-bordo transition hover:brightness-95 active:scale-[.97]",
   maloTiho: "inline-flex min-h-11 items-center rounded-full border border-linija bg-povrsina px-4 text-sm font-medium text-mastilo-2 transition hover:bg-bordo-svetla active:scale-[.97]",
+  // „veza": tiha radnja ispod glavne („Уклони са полице", „Обриши")
+  veza: "inline-flex min-h-11 items-center justify-center px-3 text-sm font-medium text-mastilo-2 underline underline-offset-4 transition hover:text-bordo disabled:opacity-60",
   // pilule (prototip: .pilula): manje dugme u redu karte
   pilula: `${dodir} min-h-11 flex-1 rounded-full bg-pozadina px-4 py-2 text-sm font-medium text-mastilo hover:bg-bordo-svetla`,
   pilulaPuna: `${dodir} min-h-11 flex-1 rounded-full bg-bordo px-4 py-2 text-sm font-medium text-white hover:bg-bordo-tamna`,

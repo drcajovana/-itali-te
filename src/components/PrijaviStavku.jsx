@@ -49,6 +49,20 @@ export default function PrijaviStavku({ tip, stavkaId }) {
     );
   }
 
+  // uz tuđ utisak dugme je sitno, sa zastavicom, na desnoj strani kartice
+  if (!otvoreno && tip === "utisak") {
+    return (
+      <div className="flex justify-end">
+        <button type="button" onClick={() => setOtvoreno(true)} aria-label={T.dugmeUtisak} className="inline-flex min-h-11 items-center gap-1.5 pl-3 text-[13px] font-medium text-mastilo-2 transition hover:text-bordo">
+          <svg viewBox="0 0 24 24" className="size-4 flex-none fill-none stroke-current stroke-[1.7]" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5" />
+          </svg>
+          {T.dugme}
+        </button>
+      </div>
+    );
+  }
+
   if (!otvoreno) {
     return (
       <button
