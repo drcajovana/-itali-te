@@ -117,6 +117,7 @@ export default function Pocetna() {
                               ? T.napredakStrana.replace("{n}", String(r.strana)).replace("{ukupno}", String(r.ukupno_strana))
                               : T.napredakPostotak.replace("{n}", String(prikazaniNapredak(r)))}
                           </span>
+                          {r.strana != null && r.ukupno_strana && <span className="font-semibold text-bordo">{T.procenat.replace("{n}", String(prikazaniNapredak(r)))}</span>}
                         </span>
                       </span>
                     </Link>

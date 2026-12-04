@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth-context.js";
-import { brojStrane, formatDatum, NAJVISE_STRANA, prikazaniNapredak, unosStrane } from "../lib/polica-logika.js";
+import { brojStrane, formatDatum, NAJVISE_STRANA, prikazaniNapredak, procenatStrana, unosStrane } from "../lib/polica-logika.js";
 import { postaviNapredak, postaviStanje, ucitajRedPolice, ukloniSaPolice } from "../lib/polica.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -96,6 +96,9 @@ export default function StanjePolice({ knjiga }) {
   const naKlizacu = Math.min(brojStrane(strana) ?? 0, brojUkupno ?? 0);
   const imaUkupno = Boolean(red?.ukupno_strana); // sačuvan broj strana
   const otvorenUnos = !imaUkupno || uredjujeStranu;
+  // dok je unos otvoren, procenat i traka prate klizač (pre čuvanja); inače pokazuju sačuvano
+  const procenat = (otvorenUnos && brojUkupno !== null ? procenatStrana(naKlizacu, brojUkupno) : null) ?? prikazaniNapredak(red);
+  const imaProcenat = imaUkupno || brojUkupno !== null || procenat > 0;
 
   const ukloni = () =>
     uradi(
@@ -124,8 +127,11 @@ export default function StanjePolice({ knjiga }) {
 
         {red?.status === "citam" && (
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold">{T.napredak}</h3>
-            {(imaUkupno || prikazaniNapredak(red) > 0) && <TrakaNapretka procenat={prikazaniNapredak(red)} oznaka={T.napredak} />}
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="text-sm font-semibold">{T.napredak}</h3>
+              {imaProcenat && <span className="font-naslov text-[17px] font-bold tabular-nums tracking-[-0.03em] text-bordo">{T.procenat.replace("{n}", String(procenat))}</span>}
+            </div>
+            {imaProcenat && <TrakaNapretka procenat={procenat} oznaka={T.napredak} />}
             {imaUkupno && (
               <div className="flex items-center justify-between gap-3">
                 <p className="text-sm tabular-nums text-mastilo-2">{uredjujeStranu && brojUkupno !== null ? stranaOd(naKlizacu, brojUkupno) : stranaOd(red.strana ?? 0, red.ukupno_strana)}</p>

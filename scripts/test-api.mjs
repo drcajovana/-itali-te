@@ -1752,6 +1752,8 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
     provera(`uredjenNapredak(${JSON.stringify(ulaz)}) = ${ocekivano}`, L.uredjenNapredak(ulaz) === ocekivano, L.uredjenNapredak(ulaz));
   }
   provera("prikazani napredak: pročitano je 100, želim je 0, čitam je ono što piše (i 0 za neispravno)", L.prikazaniNapredak({ status: "procitano", napredak: 0 }) === 100 && L.prikazaniNapredak({ status: "zelim", napredak: 60 }) === 0 && L.prikazaniNapredak({ status: "citam", napredak: 60 }) === 60 && L.prikazaniNapredak({ status: "citam", napredak: 999 }) === 0 && L.prikazaniNapredak(null) === 0);
+  provera("procenat iz strana: srazmera strane i ukupnog broja, naniže; ima prednost nad starim sačuvanim procentom; bez upotrebljivih strana važi sačuvani", L.procenatStrana(57, 303) === 18 && L.procenatStrana(303, 303) === 100 && L.procenatStrana(0, 303) === 0 && L.procenatStrana(null, 303) === null && L.procenatStrana(10, null) === null && L.procenatStrana(400, 303) === null && L.prikazaniNapredak({ status: "citam", napredak: 100, strana: 57, ukupno_strana: 303 }) === 18 && L.prikazaniNapredak({ status: "citam", napredak: 60, strana: null, ukupno_strana: 303 }) === 60);
+  provera("procenat se ispisuje i kad su strane upisane: na stranici knjige (prati klizač) i na kartici na polici", /T\.procenat/.test(citajIzvor("src/components/StanjePolice.jsx")) && /procenatStrana\(naKlizacu, brojUkupno\)/.test(citajIzvor("src/components/StanjePolice.jsx")) && /T\.procenat/.test(citajIzvor("src/pages/Pocetna.jsx")));
 
   // grupisanje police
   {

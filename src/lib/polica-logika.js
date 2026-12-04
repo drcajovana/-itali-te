@@ -53,6 +53,13 @@ export function brojStrane(v, najmanje = 0) {
   return n >= najmanje && n <= NAJVISE_STRANA ? n : null;
 }
 
+// Procenat iz srazmere strana (strana na kojoj je / koliko ih knjiga ima), zaokružen naniže; null ako brojevi nisu upotrebljivi.
+export function procenatStrana(strana, ukupno) {
+  const s = brojStrane(strana);
+  const u = brojStrane(ukupno, 1);
+  return s === null || u === null || s > u ? null : Math.floor((s * 100) / u);
+}
+
 // Šta se čuva kad član upiše stranu: { ok: true, polja } ili { ok: false, razlog: "ukupno" | "strana" | "preko" }.
 // Procenat se zaokružuje naniže, pa 100 piše tek na poslednjoj strani.
 export function unosStrane(strana, ukupno) {
@@ -61,15 +68,15 @@ export function unosStrane(strana, ukupno) {
   const s = brojStrane(strana);
   if (s === null) return { ok: false, razlog: "strana" };
   if (s > u) return { ok: false, razlog: "preko" };
-  return { ok: true, polja: { strana: s, ukupno_strana: u, napredak: Math.floor((s * 100) / u) } };
+  return { ok: true, polja: { strana: s, ukupno_strana: u, napredak: procenatStrana(s, u) } };
 }
 
-// Napredak za prikaz: procitano je uvek 100, zelim je 0, citam je ono što piše u redu.
+// Napredak za prikaz: procitano je uvek 100, zelim je 0, citam se računa iz upisanih strana, a bez njih je ono što piše u redu.
 export function prikazaniNapredak(red) {
   if (!red) return 0;
   if (red.status === "procitano") return 100;
   if (red.status === "zelim") return 0;
-  return uredjenNapredak(red.napredak) ?? 0;
+  return procenatStrana(red.strana, red.ukupno_strana) ?? uredjenNapredak(red.napredak) ?? 0;
 }
 
 // Redovi police po stanju, najskorije izmenjeni prvo.
