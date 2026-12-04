@@ -85,6 +85,7 @@ function KnjigaSadrzaj({ id }) {
   }
 
   const prosek = prosecnaOcena(ocena);
+  const poreklo = jeBibliotekar(clan?.uloga) && knjiga.korice_izvor === "preuzeto" && knjiga.korice_poreklo;
 
   return (
     <>
@@ -117,24 +118,27 @@ function KnjigaSadrzaj({ id }) {
       {/* korice se menjaju samo u kartici Biblioteka (Све књиге i unos), ne na stranici knjige */}
       <StanjePolice knjiga={knjiga} />
 
-      {/* Preporuči čitaocu: povezani čitaoci (nadimci iz pogleda moje_veze), preporuka ide u tabelu preporuke */}
-      <PreporuciCitaocu knjigaId={knjiga.id} />
+      <Utisci knjigaId={knjiga.id} naPromenjeno={() => setOsveziOcenu((n) => n + 1)}>
+        {/* Preporuči čitaocu: povezani čitaoci (nadimci iz pogleda moje_veze), preporuka ide u tabelu preporuke */}
+        <PreporuciCitaocu knjigaId={knjiga.id} />
+      </Utisci>
 
-      <Utisci knjigaId={knjiga.id} naPromenjeno={() => setOsveziOcenu((n) => n + 1)} />
-
-      <section className="mt-7" aria-label={T.podaci}>
-        <dl className={`${stil.karta} py-1`}>
-          {knjiga.isbn && <Red naziv={T.isbn}>{knjiga.isbn}</Red>}
-          {knjiga.signatura && <Red naziv={T.signatura}>{knjiga.signatura}</Red>}
-          {jeBibliotekar(clan?.uloga) && knjiga.korice_izvor === "preuzeto" && knjiga.korice_poreklo && (
-            <Red naziv={T.koricaPoreklo}>
-              <a href={knjiga.korice_poreklo} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all text-bordo underline">
-                {new URL(knjiga.korice_poreklo).hostname.replace(/^www\./, "")}
-              </a>
-            </Red>
-          )}
-        </dl>
-      </section>
+      {/* bez ijednog podatka karte nema (ne ostaje prazna bela traka) */}
+      {(knjiga.isbn || knjiga.signatura || poreklo) && (
+        <section className="mt-7" aria-label={T.podaci}>
+          <dl className={`${stil.karta} py-1`}>
+            {knjiga.isbn && <Red naziv={T.isbn}>{knjiga.isbn}</Red>}
+            {knjiga.signatura && <Red naziv={T.signatura}>{knjiga.signatura}</Red>}
+            {poreklo && (
+              <Red naziv={T.koricaPoreklo}>
+                <a href={knjiga.korice_poreklo} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center break-all text-bordo underline">
+                  {new URL(knjiga.korice_poreklo).hostname.replace(/^www\./, "")}
+                </a>
+              </Red>
+            )}
+          </dl>
+        </section>
+      )}
     </>
   );
 }

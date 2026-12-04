@@ -9,8 +9,6 @@ export const stil = {
   veliko: `${dodir} min-h-12 w-full rounded-full bg-bordo px-5 py-3 text-base font-semibold text-white hover:bg-bordo-tamna sm:w-auto`,
   tiho: `${dodir} min-h-12 w-full rounded-full bg-povrsina px-5 py-3 text-base font-semibold text-mastilo shadow-senka sm:w-auto`,
   okvirno: `${dodir} min-h-12 w-full rounded-full border border-linija bg-povrsina px-5 py-3 text-base font-semibold text-bordo sm:w-auto`,
-  // „providno": prozirnija bordo, istaknuto ali slabije od pune (uklanjanje sa police)
-  providno: `${dodir} min-h-12 w-full rounded-full bg-bordo/70 px-5 py-3 text-base font-semibold text-white hover:bg-bordo/85 sm:w-auto`,
   // „nazad" (DugmeNazad.jsx): pilula sa strelicom u bordo krugu
   nazad: "inline-flex min-h-11 items-center gap-2.5 rounded-full border border-linija bg-povrsina py-1.5 pl-1.5 pr-5 text-[15px] font-semibold text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
   // mala dugmad uz tekst („Detalji", „Sakrij spojler", „Promeni"): bordo pilula; „maloTiho" je mirnija (prijava sadržaja)

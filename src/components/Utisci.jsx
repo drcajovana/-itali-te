@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PrijaviStavku from "./PrijaviStavku.jsx";
+import Sklopivo from "./Sklopivo.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { formaUtiska, NAJDUZI_UTISAK, VIDLJIVOSTI } from "../lib/polica-logika.js";
 import { obrisiUtisak, sacuvajUtisak, ucitajMojUtisak, ucitajTudjeUtiske } from "../lib/polica.js";
@@ -32,12 +33,13 @@ function TudjiUtisak({ u }) {
         </p>
       )}
       {u.tekst && (
-        <div className="relative mt-3 border-l-2 border-bordo-svetla pl-3">
-          <p aria-hidden={zamagljen} className={`whitespace-pre-line text-sm leading-[1.55] ${zamagljen ? "select-none blur-md" : ""}`}>
+        // tekst i dugme dele isto polje mreže: kratak tekst se raširi koliko i dugme, pa dugme ne prekriva ono ispod
+        <div className="mt-3 grid border-l-2 border-bordo-svetla pl-3">
+          <p aria-hidden={zamagljen} className={`col-start-1 row-start-1 min-w-0 whitespace-pre-line break-words text-sm leading-[1.55] ${zamagljen ? "select-none blur-md" : ""}`}>
             {u.tekst}
           </p>
           {zamagljen && (
-            <button type="button" onClick={() => setOtkriven(true)} className="absolute inset-0 flex min-h-11 items-center justify-center rounded-mali text-center text-sm font-semibold text-bordo">
+            <button type="button" onClick={() => setOtkriven(true)} className="relative col-start-1 row-start-1 flex min-h-11 items-center justify-center rounded-mali text-center text-sm font-semibold text-bordo">
               <span className="rounded-full bg-pozadina px-3 py-1.5">{T.tudji.spojler}</span>
             </button>
           )}
@@ -57,13 +59,15 @@ function TudjiUtisak({ u }) {
 
 // Moj utisak (ocena 1–10, tekst, vidljivost, spojler; izmena i brisanje) i utisci drugih čitalaca.
 // Tuđe utiske pokazuje samo ono što RLS dozvoli; ovde se ne filtrira po vidljivosti.
-// `naPromenjeno`: javlja stranici da osveži prosečnu ocenu.
-export default function Utisci({ knjigaId, naPromenjeno }) {
+// `naPromenjeno`: javlja stranici da osveži prosečnu ocenu. Dok član nema utisak, forma je sklopljena („Напишите утисак").
+// `children` stoji između mog utiska i tuđih (preporuka).
+export default function Utisci({ knjigaId, naPromenjeno, children }) {
   const { clan } = useAuth();
   const [moj, setMoj] = useState(undefined); // undefined: učitava se; null: nema
   const [tudji, setTudji] = useState({ ucitava: true, lista: [], greska: false });
   const [forma, setForma] = useState(formaUtiska(null));
   const [uredjuje, setUredjuje] = useState(false);
+  const [otvoreno, setOtvoreno] = useState(false); // sklopiva forma za nov utisak
   const [potvrda, setPotvrda] = useState(false);
   const [zauzet, setZauzet] = useState(false);
   const [poruka, setPoruka] = useState(null);
@@ -101,6 +105,7 @@ export default function Utisci({ knjigaId, naPromenjeno }) {
       setMoj(u);
       setForma(formaUtiska(u));
       setUredjuje(false);
+      setOtvoreno(false);
       setPoruka({ tekst: T.sacuvano });
       naPromenjeno?.();
     } catch (err) {
@@ -129,15 +134,96 @@ export default function Utisci({ knjigaId, naPromenjeno }) {
     setZauzet(false);
   }
 
-  const pisanje = moj === null || uredjuje;
   const ocena = forma.ocena === "" ? null : Number(forma.ocena);
+
+  const obrazac = (klase) => (
+    <form onSubmit={sacuvaj} className={klase} noValidate>
+      {moj === null && <p className="text-sm text-mastilo-2">{T.nemaMog}</p>}
+
+      {/* skala ocene 1–10 (prototip: .skala); u dva reda po pet da svako dugme bude najmanje 44 px */}
+      <fieldset>
+        <legend className="text-sm font-medium text-mastilo-2">{T.ocena}</legend>
+        <div className="mt-2 grid grid-cols-5 gap-2">
+          {OCENE.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={ocena === n}
+              aria-label={opisOcene(n)}
+              onClick={() => setForma((f) => ({ ...f, ocena: f.ocena === n ? "" : n }))}
+              className="flex min-h-12 items-center justify-center rounded-mali bg-pozadina text-[15px] font-semibold text-mastilo-2 transition hover:bg-bordo-svetla hover:text-bordo aria-pressed:scale-[1.06] aria-pressed:bg-bordo aria-pressed:text-white"
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 min-h-5 text-[13px] text-mastilo-2" aria-live="polite">
+          {ocena ? opisOcene(ocena) : T.bezOcene}
+        </p>
+      </fieldset>
+
+      <div>
+        <label htmlFor="utisak-tekst" className="text-sm font-medium text-mastilo-2">
+          {T.tekst}
+        </label>
+        <textarea
+          id="utisak-tekst"
+          rows={5}
+          maxLength={NAJDUZI_UTISAK}
+          value={forma.tekst}
+          onChange={(e) => setForma((f) => ({ ...f, tekst: e.target.value }))}
+          className={`${stil.polje} mt-1.5 min-h-24`}
+        />
+      </div>
+
+      <fieldset>
+        <legend className="text-sm font-medium text-mastilo-2">{T.vidljivost}</legend>
+        <div role="group" aria-label={T.vidljivost} className="mt-2 flex flex-wrap gap-2">
+          {VIDLJIVOSTI.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={forma.vidljivost === v}
+              onClick={() => setForma((f) => ({ ...f, vidljivost: v }))}
+              className={stil.cip}
+            >
+              {T.vidljivosti[v]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mastilo-2">
+        <input type="checkbox" checked={forma.spojler} onChange={(e) => setForma((f) => ({ ...f, spojler: e.target.checked }))} className="size-[18px] accent-bordo" />
+        {T.spojler}
+      </label>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={zauzet} className={stil.veliko}>
+          {zauzet ? T.cuvam : T.sacuvaj}
+        </button>
+        {uredjuje && (
+          <button
+            type="button"
+            disabled={zauzet}
+            onClick={() => {
+              setUredjuje(false);
+              setForma(formaUtiska(moj));
+              setPoruka(null);
+            }}
+            className={stil.tiho}
+          >
+            {T.odustani}
+          </button>
+        )}
+      </div>
+    </form>
+  );
 
   return (
     <>
-      <section className="mt-7" aria-labelledby="moj-utisak">
-        <h2 id="moj-utisak" className={naslovOdeljka}>
-          {T.naslov}
-        </h2>
+      <section className="mt-7" aria-label={T.naslov}>
+        {moj !== null && <h2 className={naslovOdeljka}>{T.naslov}</h2>}
 
         {moj === undefined && <p className="text-base text-mastilo-2">{tekst.opste.ucitava}</p>}
 
@@ -176,89 +262,12 @@ export default function Utisci({ knjigaId, naPromenjeno }) {
           </div>
         )}
 
-        {pisanje && moj !== undefined && (
-          <form onSubmit={sacuvaj} className={`${stil.karta} space-y-5`} noValidate>
-            {moj === null && <p className="text-sm text-mastilo-2">{T.nemaMog}</p>}
-
-            {/* skala ocene 1–10 (prototip: .skala); u dva reda po pet da svako dugme bude najmanje 44 px */}
-            <fieldset>
-              <legend className="text-sm font-medium text-mastilo-2">{T.ocena}</legend>
-              <div className="mt-2 grid grid-cols-5 gap-2">
-                {OCENE.map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={ocena === n}
-                    aria-label={opisOcene(n)}
-                    onClick={() => setForma((f) => ({ ...f, ocena: f.ocena === n ? "" : n }))}
-                    className="flex min-h-12 items-center justify-center rounded-mali bg-pozadina text-[15px] font-semibold text-mastilo-2 transition hover:bg-bordo-svetla hover:text-bordo aria-pressed:scale-[1.06] aria-pressed:bg-bordo aria-pressed:text-white"
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-3 min-h-5 text-[13px] text-mastilo-2" aria-live="polite">
-                {ocena ? opisOcene(ocena) : T.bezOcene}
-              </p>
-            </fieldset>
-
-            <div>
-              <label htmlFor="utisak-tekst" className="text-sm font-medium text-mastilo-2">
-                {T.tekst}
-              </label>
-              <textarea
-                id="utisak-tekst"
-                rows={5}
-                maxLength={NAJDUZI_UTISAK}
-                value={forma.tekst}
-                onChange={(e) => setForma((f) => ({ ...f, tekst: e.target.value }))}
-                className={`${stil.polje} mt-1.5 min-h-24`}
-              />
-            </div>
-
-            <fieldset>
-              <legend className="text-sm font-medium text-mastilo-2">{T.vidljivost}</legend>
-              <div role="group" aria-label={T.vidljivost} className="mt-2 flex flex-wrap gap-2">
-                {VIDLJIVOSTI.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={forma.vidljivost === v}
-                    onClick={() => setForma((f) => ({ ...f, vidljivost: v }))}
-                    className={stil.cip}
-                  >
-                    {T.vidljivosti[v]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-mastilo-2">
-              <input type="checkbox" checked={forma.spojler} onChange={(e) => setForma((f) => ({ ...f, spojler: e.target.checked }))} className="size-[18px] accent-bordo" />
-              {T.spojler}
-            </label>
-
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={zauzet} className={stil.veliko}>
-                {zauzet ? T.cuvam : T.sacuvaj}
-              </button>
-              {uredjuje && (
-                <button
-                  type="button"
-                  disabled={zauzet}
-                  onClick={() => {
-                    setUredjuje(false);
-                    setForma(formaUtiska(moj));
-                    setPoruka(null);
-                  }}
-                  className={stil.tiho}
-                >
-                  {T.odustani}
-                </button>
-              )}
-            </div>
-          </form>
+        {moj === null && (
+          <Sklopivo naslov={T.napisi} ikona={<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4" />} otvoreno={otvoreno} naPrebaci={() => setOtvoreno((o) => !o)}>
+            {obrazac("space-y-5")}
+          </Sklopivo>
         )}
+        {moj && uredjuje && obrazac(`${stil.karta} space-y-5`)}
 
         {poruka && (
           <p role={poruka.greska ? "alert" : "status"} className={`mt-3 text-sm font-medium ${poruka.greska ? "text-bordo" : ""}`}>
@@ -266,6 +275,8 @@ export default function Utisci({ knjigaId, naPromenjeno }) {
           </p>
         )}
       </section>
+
+      {children}
 
       <section className="mt-7" aria-labelledby="tudji-utisci">
         <h2 id="tudji-utisci" className={naslovOdeljka}>

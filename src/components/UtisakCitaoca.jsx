@@ -25,12 +25,13 @@ export default function UtisakCitaoca({ utisak, knjiga }) {
       </div>
       {knjiga.autor && <p className="text-sm text-mastilo-2">{knjiga.autor}</p>}
       {utisak.tekst && (
-        <div className="relative mt-3 border-l-2 border-bordo-svetla pl-3">
-          <p aria-hidden={zamagljen} className={`whitespace-pre-line text-sm leading-[1.55] ${zamagljen ? "select-none blur-md" : ""}`}>
+        // tekst i dugme dele isto polje mreže: kratak tekst se raširi koliko i dugme, pa dugme ne prekriva ono ispod
+        <div className="mt-3 grid border-l-2 border-bordo-svetla pl-3">
+          <p aria-hidden={zamagljen} className={`col-start-1 row-start-1 min-w-0 whitespace-pre-line break-words text-sm leading-[1.55] ${zamagljen ? "select-none blur-md" : ""}`}>
             {utisak.tekst}
           </p>
           {zamagljen && (
-            <button type="button" onClick={() => setOtkriven(true)} className="absolute inset-0 flex min-h-11 items-center justify-center rounded-mali text-center text-sm font-semibold text-bordo">
+            <button type="button" onClick={() => setOtkriven(true)} className="relative col-start-1 row-start-1 flex min-h-11 items-center justify-center rounded-mali text-center text-sm font-semibold text-bordo">
               <span className="rounded-full bg-pozadina px-3 py-1.5">{T.spojler}</span>
             </button>
           )}

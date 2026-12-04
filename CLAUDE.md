@@ -315,7 +315,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 upisuje „Pročitano" samo na policu člana čiji je broj kartice u dnevniku i samo na njegov zahtev; postojeće redove ne menja. Nije osnova za ekran
 kojim bi bibliotekar pisao u tuđu policu.
 
-**Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Broj strana (`polica.ukupno_strana`)
+**Napredak po stranici** (0032, 2026-11-30): na „Čitam" član klizačem ili brojem bira stranu na kojoj je stao. Unos se otvara na „Промени" (dok broj strana nije upisan stoji otvoren); nov utisak i preporuka na stranici knjige su sklopljeni (`Sklopivo.jsx`, odluka vlasnice 2026-12-04). Broj strana (`polica.ukupno_strana`)
 upisuje sam, na svojoj polici; katalog se ne menja. `polica.napredak` (procenat) se i dalje čuva, računat iz strane (`unosStrane` u `polica-logika.js`).
 
 **Redosled knjiga na polici** (0033, 2026-12-02): čitalac na početnom ekranu knjigu ZADRŽI prstom (250 ms) pa je prevuče, a na računaru je povuče mišem; nema posebnog

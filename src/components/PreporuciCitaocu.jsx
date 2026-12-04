@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Avatar from "./Avatar.jsx";
+import Sklopivo from "./Sklopivo.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { GreskaApija } from "../lib/api.js";
 import { NAJDUZA_NAPOMENA, povezaniSamo, prikaznoIme, urediNapomenu } from "../lib/citaoci-logika.js";
@@ -13,13 +14,14 @@ const P = tekst.preporuka;
 
 // Odeljak „Preporuči čitaocu" na stranici knjige: povezani čitaoci (samo nadimci, iz pogleda moje_veze)
 // sa dugmetom „Pošalji" i jedna zajednička kratka napomena (najviše 280 znakova). Upis štiti RLS:
-// preporuka može da se upiše samo ako smo povezani.
+// preporuka može da se upiše samo ako smo povezani. Odeljak je sklopljen dok ga član ne otvori.
 export default function PreporuciCitaocu({ knjigaId }) {
   const { clan } = useAuth();
   const [stanje, setStanje] = useState({ ucitava: true, povezani: [] });
   const [napomena, setNapomena] = useState("");
   const [zauzet, setZauzet] = useState(null);
   const [poruke, setPoruke] = useState({}); // veza.id → { tekst, greska }
+  const [otvoreno, setOtvoreno] = useState(false);
 
   useEffect(() => {
     let otkazano = false;
@@ -53,11 +55,8 @@ export default function PreporuciCitaocu({ knjigaId }) {
   }
 
   return (
-    <section className="mt-7" aria-labelledby="preporuci">
-      <h2 id="preporuci" className="mb-3 font-naslov text-[15px] font-bold tracking-tight">
-        {T.naslov}
-      </h2>
-      <div className={stil.karta}>
+    <section className="mt-3" aria-label={T.naslov}>
+      <Sklopivo naslov={T.naslov} ikona={<path d="M4 12l16-8-6 16-3-6.5zM11 13.5L20 4" />} otvoreno={otvoreno} naPrebaci={() => setOtvoreno((o) => !o)}>
         {stanje.ucitava && <p className="text-sm text-mastilo-2">{tekst.opste.ucitava}</p>}
         {!stanje.ucitava && stanje.povezani.length === 0 && (
           <>
@@ -98,7 +97,7 @@ export default function PreporuciCitaocu({ knjigaId }) {
             </ul>
           </>
         )}
-      </div>
+      </Sklopivo>
     </section>
   );
 }
