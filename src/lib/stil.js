@@ -9,8 +9,8 @@ export const stil = {
   veliko: `${dodir} min-h-12 w-full rounded-full bg-bordo px-5 py-3 text-base font-semibold text-white hover:bg-bordo-tamna sm:w-auto`,
   tiho: `${dodir} min-h-12 w-full rounded-full bg-povrsina px-5 py-3 text-base font-semibold text-mastilo shadow-senka sm:w-auto`,
   okvirno: `${dodir} min-h-12 w-full rounded-full border border-linija bg-povrsina px-5 py-3 text-base font-semibold text-bordo sm:w-auto`,
-  // „nazad" (DugmeNazad.jsx): pilula sa strelicom u bordo krugu
-  nazad: "inline-flex min-h-11 items-center gap-2.5 rounded-full border border-linija bg-povrsina py-1.5 pl-1.5 pr-5 text-[15px] font-semibold text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
+  // „nazad" (DugmeNazad.jsx): samo strelica u krugu, 44 px za dodir
+  nazad: "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-linija bg-povrsina text-bordo shadow-senka transition hover:bg-bordo-svetla active:scale-[.97]",
   // mala dugmad uz tekst („Detalji", „Sakrij spojler", „Promeni"): bordo pilula; „maloTiho" je mirnija (prijava sadržaja)
   malo: "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-bordo-svetla px-4 text-sm font-semibold text-bordo transition hover:brightness-95 active:scale-[.97]",
   maloTiho: "inline-flex min-h-11 items-center rounded-full border border-linija bg-povrsina px-4 text-sm font-medium text-mastilo-2 transition hover:bg-bordo-svetla active:scale-[.97]",
