@@ -103,9 +103,10 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
 
   return (
     <li className={stil.karta}>
-      <div className="flex gap-3">
+      {/* kad za tekst nema mesta pored korice (uzak telefon, uvećana slova), prelazi ispod nje */}
+      <div className="flex flex-wrap gap-3">
       <Korica knjiga={knjiga} autor={autor} google={izGoogle ? { url: knjiga.url } : null} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[9rem] flex-1">
         <h3 className="font-naslov text-[17px] font-bold leading-tight tracking-[-0.025em]">{knjiga.naslov}</h3>
         <p className="mt-0.5 text-[13.5px] text-mastilo-2">{autor || T.knjiga.bezAutora}</p>
         {izdavac && <p className="text-xs text-mastilo-2 first-letter:uppercase">{izdavac}</p>}
@@ -121,17 +122,12 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
           </div>
         )}
         {!izBaze && (
-          <p className="mt-2 text-xs text-mastilo-2">
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 text-xs text-mastilo-2">
             <span className={izGoogle ? stil.izvorSpolja : stil.izvor}>{izGoogle ? T.knjiga.googleBooks : T.knjiga.saLinka}</span>
-            {" "}
-            {T.knjiga.sa}: {izGoogle ? T.knjiga.googleBooks : T.knjiga.saLinka}
             {knjiga.url && (
-              <>
-                {" · "}
-                <a href={knjiga.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-bordo underline">
-                  {izGoogle ? T.knjiga.pogledaj : new URL(knjiga.url).hostname.replace(/^www\./, "")}
-                </a>
-              </>
+              <a href={knjiga.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-bordo underline">
+                {izGoogle ? T.knjiga.pogledaj : new URL(knjiga.url).hostname.replace(/^www\./, "")}
+              </a>
             )}
           </p>
         )}
@@ -151,7 +147,7 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
               </p>
             )}
             <IzborStanja status={status} onPromena={setStatus} />
-            <button type="button" onClick={klikDodaj} disabled={saljem} className={`${dodato ? stil.okvirno : stil.veliko} sm:w-full`}>
+            <button type="button" onClick={klikDodaj} disabled={saljem} className={`${stil.okvirno} sm:w-full`}>
               {saljem ? tekst.opste.sacekajte : dodato ? T.polica.promeni : T.polica.dodaj}
             </button>
           </div>
@@ -196,18 +192,15 @@ export default function RezultatKnjige({ knjiga, onDodaj }) {
                 {greskaForme}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={saljem} className={stil.veliko}>
+            <div className="space-y-1">
+              <button type="submit" disabled={saljem} className={`${stil.veliko} sm:w-full`}>
                 {saljem ? tekst.opste.sacekajte : T.potvrda.potvrdi}
               </button>
-              <button
-                type="button"
-                disabled={saljem}
-                onClick={() => setForma(null)}
-                className={stil.tiho}
-              >
-                {T.potvrda.odustani}
-              </button>
+              <div className="flex justify-center">
+                <button type="button" disabled={saljem} onClick={() => setForma(null)} className={stil.veza}>
+                  {T.potvrda.odustani}
+                </button>
+              </div>
             </div>
           </form>
         )}

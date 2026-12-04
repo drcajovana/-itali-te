@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import RezultatKnjige from "../components/RezultatKnjige.jsx";
+import Sklopivo from "../components/Sklopivo.jsx";
 import { porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
 import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, stranaPretrage } from "../lib/knjige.js";
@@ -12,6 +13,17 @@ const T = tekst.pretraga;
 
 const polje = stil.polje;
 const dugme = stil.veliko;
+const ZATVORENO = { google: false, link: false, rucno: false };
+const IKONE = {
+  google: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.4 3.4 5.3 3.4 8.5s-1 6.1-3.4 8.5c-2.4-2.4-3.4-5.3-3.4-8.5s1-6.1 3.4-8.5z" />
+    </>
+  ),
+  link: <path d="M10 14a4 4 0 005.7 0l3-3A4 4 0 0013 5.3l-1 1M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1" />,
+  rucno: <path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4" />,
+};
 const MIRNO = { stanje: "mirno", rezultati: [], greska: null };
 // pretraga koja je bila u toku kad se otišlo sa ekrana ne vraća se kao „u toku"
 const bezCekanja = (s) => (s.stanje === "trazi" ? MIRNO : s);
@@ -26,11 +38,10 @@ function Lista({ rezultati, onDodaj }) {
   );
 }
 
-function Odeljak({ naslov, uvod, children }) {
+function Odeljak({ naslov, children }) {
   return (
     <section className="mt-2">
       <h2 className={stil.odeljak}>{naslov}</h2>
-      {uvod && <p className="-mt-1 mb-1 text-sm text-mastilo-2">{uvod}</p>}
       {children}
     </section>
   );
@@ -70,6 +81,9 @@ export default function Pretraga() {
   const [rucnoNaslov, setRucnoNaslov] = useState(ranije?.rucnoNaslov ?? "");
   const [rucnoAutor, setRucnoAutor] = useState(ranije?.rucnoAutor ?? "");
   const [rucno, setRucno] = useState({ saljem: false, poruka: null, greska: false });
+  // koje su kartice pod „Не налазите књигу?" otvorene
+  const [otvoreno, setOtvoreno] = useState(ranije?.otvoreno ?? ZATVORENO);
+  const prebaci = (koja) => setOtvoreno((o) => ({ ...o, [koja]: !o[koja] }));
 
   async function izvrsiPretragu(q) {
     setGreskaNase(null);
@@ -78,6 +92,7 @@ export default function Pretraga() {
     setNase(null);
     setJos({ trazi: false, greska: null });
     setGoogle(MIRNO);
+    setOtvoreno((o) => ({ ...o, google: false }));
     try {
       setNase({ upit: q, ...(await stranaPretrage(q)) });
     } catch (err) {
@@ -108,7 +123,7 @@ export default function Pretraga() {
   }
 
   useEffect(() => {
-    zapamti(kljuc, clan.id, { upit, nase, greskaNase, google: bezCekanja(google), adresa, link: bezCekanja(link), rucnoNaslov, rucnoAutor, skrol: skrol.current });
+    zapamti(kljuc, clan.id, { upit, nase, greskaNase, google: bezCekanja(google), adresa, link: bezCekanja(link), rucnoNaslov, rucnoAutor, otvoreno, skrol: skrol.current });
   });
 
   // Mesto na strani: prati se dok je ekran otvoren i vraća pri povratku (spisak je tada već iscrtan).
@@ -144,6 +159,12 @@ export default function Pretraga() {
     } catch (err) {
       setGoogle({ stanje: "greska", rezultati: [], greska: porukaGreske(err) });
     }
+  }
+
+  // Google se pita tek kad član otvori karticu (broj pretraga na sat je ograničen), i ne ponovo ako već ima odgovor.
+  function prebaciGoogle() {
+    if (!otvoreno.google && (google.stanje === "mirno" || google.stanje === "greska")) pretraziNaGoogle();
+    prebaci("google");
   }
 
   async function procitajLink(e) {
@@ -219,90 +240,104 @@ export default function Pretraga() {
         </Odeljak>
       )}
 
-      {/* 2. Google Books (izričito, na dugme: broj pretraga na sat je ograničen) */}
-      {nase && (
-        <Odeljak naslov={T.google.naslov} uvod={T.google.uvod}>
-          <button
-            type="button"
-            onClick={pretraziNaGoogle}
-            disabled={google.stanje === "trazi"}
-            className={`${dugme} mt-1`}
-          >
-            {google.stanje === "trazi" ? T.trazi : T.google.dugme}
-          </button>
-          <Greska poruka={google.greska} />
-          {google.stanje === "gotovo" &&
-            (google.rezultati.length ? <Lista rezultati={google.rezultati} onDodaj={dodaj} /> : <p className="mt-2 text-base text-mastilo-2">{T.google.nema}</p>)}
-        </Odeljak>
-      )}
+      {/* internet, link i ručni upis: sklopljeni dok ih član ne otvori; link i ručni upis su tu i pre pretrage (nikad ćorsokak) */}
+      <section className="mt-2" aria-labelledby="nemate-knjigu">
+        <h2 id="nemate-knjigu" className={stil.odeljak}>
+          {T.nemate}
+        </h2>
+        <div className="space-y-3">
+          {/* 2. Google Books (tek posle pretrage naše baze: koristi isti upit) */}
+          {nase && (
+            <>
+              <Sklopivo nivo="h3" naslov={T.google.red} ikona={IKONE.google} otvoreno={otvoreno.google} naPrebaci={prebaciGoogle}>
+                <p className="text-sm text-mastilo-2">{T.google.naslov}</p>
+                {google.stanje === "trazi" && (
+                  <p role="status" className="mt-2 text-base">
+                    {T.trazi}
+                  </p>
+                )}
+                <Greska poruka={google.greska} />
+                {(google.stanje === "mirno" || google.stanje === "greska") && (
+                  <button type="button" onClick={pretraziNaGoogle} className={`${dugme} mt-3`}>
+                    {T.google.dugme}
+                  </button>
+                )}
+                {google.stanje === "gotovo" && google.rezultati.length === 0 && <p className="mt-2 text-base text-mastilo-2">{T.google.nema}</p>}
+              </Sklopivo>
+              {otvoreno.google && google.stanje === "gotovo" && google.rezultati.length > 0 && <Lista rezultati={google.rezultati} onDodaj={dodaj} />}
+            </>
+          )}
 
-      {/* 3. link */}
-      <Odeljak naslov={T.link.naslov} uvod={T.link.uvod}>
-        <form onSubmit={procitajLink} className={`${stil.karta} mt-3 space-y-3`} noValidate>
-          <label htmlFor="adresa" className="sr-only">
-            {T.link.polje}
-          </label>
-          <input
-            id="adresa"
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            placeholder={T.link.polje}
-            value={adresa}
-            onChange={(e) => setAdresa(e.target.value)}
-            className={polje}
-          />
-          <button type="submit" disabled={link.stanje === "trazi" || !adresa.trim()} className={dugme}>
-            {link.stanje === "trazi" ? T.trazi : T.link.dugme}
-          </button>
-        </form>
-        <Greska poruka={link.greska} />
-        {link.stanje === "gotovo" && <Lista rezultati={link.rezultati} onDodaj={dodaj} />}
-      </Odeljak>
+          {/* 3. link */}
+          <Sklopivo nivo="h3" naslov={T.link.naslov} ikona={IKONE.link} otvoreno={otvoreno.link} naPrebaci={() => prebaci("link")}>
+            <form onSubmit={procitajLink} className="space-y-3" noValidate>
+              <label htmlFor="adresa" className="block text-sm text-mastilo-2">
+                {T.link.uvod}
+              </label>
+              <input
+                id="adresa"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder={T.link.polje}
+                value={adresa}
+                onChange={(e) => setAdresa(e.target.value)}
+                className={polje}
+              />
+              <button type="submit" disabled={link.stanje === "trazi" || !adresa.trim()} className={dugme}>
+                {link.stanje === "trazi" ? T.trazi : T.link.dugme}
+              </button>
+            </form>
+            <Greska poruka={link.greska} />
+          </Sklopivo>
+          {otvoreno.link && link.stanje === "gotovo" && <Lista rezultati={link.rezultati} onDodaj={dodaj} />}
 
-      {/* 4. ručni upis: uvek dostupan, nikad ćorsokak */}
-      <Odeljak naslov={T.rucno.naslov} uvod={T.rucno.uvod}>
-        <form onSubmit={dodajRucnoNaPolicu} className={`${stil.karta} mt-3 space-y-3`} noValidate>
-          <div>
-            <label htmlFor="rucno-naslov" className="text-sm font-medium text-mastilo-2">
-              {T.rucno.naslovPolje}
-            </label>
-            <input
-              id="rucno-naslov"
-              type="text"
-              autoComplete="off"
-              maxLength={300}
-              value={rucnoNaslov}
-              onChange={(e) => setRucnoNaslov(e.target.value)}
-              className={`${polje} mt-1.5`}
-            />
-          </div>
-          <div>
-            <label htmlFor="rucno-autor" className="text-sm font-medium text-mastilo-2">
-              {T.rucno.autorPolje}
-            </label>
-            <input
-              id="rucno-autor"
-              type="text"
-              autoComplete="off"
-              maxLength={200}
-              value={rucnoAutor}
-              onChange={(e) => setRucnoAutor(e.target.value)}
-              className={`${polje} mt-1.5`}
-            />
-          </div>
-          <button type="submit" disabled={rucno.saljem} className={dugme}>
-            {rucno.saljem ? tekst.opste.sacekajte : T.rucno.dugme}
-          </button>
-        </form>
-        {rucno.poruka && (
-          <p role={rucno.greska ? "alert" : "status"} className={`mt-3 text-base font-medium ${rucno.greska ? "text-bordo" : ""}`}>
-            {rucno.poruka}
-          </p>
-        )}
-      </Odeljak>
+          {/* 4. ručni upis */}
+          <Sklopivo nivo="h3" naslov={T.rucno.naslov} ikona={IKONE.rucno} otvoreno={otvoreno.rucno} naPrebaci={() => prebaci("rucno")}>
+            <form onSubmit={dodajRucnoNaPolicu} className="space-y-3" noValidate>
+              <p className="text-sm text-mastilo-2">{T.rucno.uvod}</p>
+              <div>
+                <label htmlFor="rucno-naslov" className="text-sm font-medium text-mastilo-2">
+                  {T.rucno.naslovPolje}
+                </label>
+                <input
+                  id="rucno-naslov"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={300}
+                  value={rucnoNaslov}
+                  onChange={(e) => setRucnoNaslov(e.target.value)}
+                  className={`${polje} mt-1.5`}
+                />
+              </div>
+              <div>
+                <label htmlFor="rucno-autor" className="text-sm font-medium text-mastilo-2">
+                  {T.rucno.autorPolje}
+                </label>
+                <input
+                  id="rucno-autor"
+                  type="text"
+                  autoComplete="off"
+                  maxLength={200}
+                  value={rucnoAutor}
+                  onChange={(e) => setRucnoAutor(e.target.value)}
+                  className={`${polje} mt-1.5`}
+                />
+              </div>
+              <button type="submit" disabled={rucno.saljem} className={dugme}>
+                {rucno.saljem ? tekst.opste.sacekajte : T.rucno.dugme}
+              </button>
+            </form>
+            {rucno.poruka && (
+              <p role={rucno.greska ? "alert" : "status"} className={`mt-3 text-base font-medium ${rucno.greska ? "text-bordo" : ""}`}>
+                {rucno.poruka}
+              </p>
+            )}
+          </Sklopivo>
+        </div>
+      </section>
     </>
   );
 }
