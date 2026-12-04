@@ -60,6 +60,8 @@ export default function Okvir() {
   const [obavestenja, setObavestenja] = useState(0);
   const [otvorenePrijave, setOtvorenePrijave] = useState(0);
   const osoblje = jeBibliotekar(clan?.uloga);
+  // širina na računaru, ista za sadržaj i donji meni
+  const sirina = pathname.startsWith("/bibliotekar") ? "md:max-w-[900px] xl:max-w-[1200px]" : "md:max-w-[720px]";
 
   // Tačka na stavci „Читаоци": novi poziv ili neobrađena preporuka. Osvežava se pri promeni ekrana,
   // kad se prozor vrati u prvi plan i kad ekran Читаоци javi promenu. Greška je tiha (tačka samo izostane).
@@ -87,7 +89,7 @@ export default function Okvir() {
   }, [pathname, osoblje]);
 
   return (
-    <div className={`mx-auto w-full max-w-[520px] ${pathname.startsWith("/bibliotekar") ? "md:max-w-[900px] xl:max-w-[1200px]" : "md:max-w-[720px]"}`}>
+    <div className={`mx-auto w-full max-w-[520px] ${sirina}`}>
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-pozadina px-5 pb-3 pt-[18px] after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-6 after:h-6 after:bg-linear-to-b after:from-pozadina after:to-transparent after:content-['']">
         <img src="/znak.svg" alt="" aria-hidden="true" width="40" height="40" className="size-10 flex-none" />
         <Link to="/" className="flex min-h-11 flex-1 items-center font-naslov text-[19px] font-extrabold tracking-[-0.03em]">
@@ -109,7 +111,7 @@ export default function Okvir() {
 
       <nav
         aria-label={tekst.meni.oznaka}
-        className="fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[520px] border-t border-linija bg-povrsina/90 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md"
+        className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex max-w-[520px] border-t border-linija bg-povrsina/90 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md md:rounded-t-velik md:border-x ${sirina}`}
       >
         {(jeBibliotekar(clan?.uloga) ? [...STAVKE, STAVKA_OSOBLJA] : STAVKE).map((s) => (
           <NavLink

@@ -120,27 +120,30 @@ function KnjigaSadrzaj({ id }) {
     <>
       <Nazad />
 
-      {/* zaglavlje, sve u sredini: korica, naslov, autor, izdavač, prosečna ocena */}
-      <div className="mt-4 flex flex-col items-center text-center">
-        <Korica knjiga={knjiga} autor={knjiga.autor} velicina="najveca" />
-        <h1 className="mt-4 max-w-full break-words font-naslov text-[22px] font-bold leading-[1.18] tracking-[-0.025em]">{knjiga.naslov}</h1>
-        <p className="mt-1 text-sm text-mastilo-2">{knjiga.autor || tekst.pretraga.knjiga.bezAutora}</p>
-        {(knjiga.izdavac || knjiga.godina || knjiga.zanrovi?.length > 0) && (
-          <p className="mt-1 text-[12.5px] text-mastilo-2">{[[knjiga.izdavac, knjiga.godina].filter(Boolean).join(", "), knjiga.zanrovi?.join(", ")].filter(Boolean).join(" · ")}</p>
-        )}
-        <p className="mt-3" aria-label={T.ocenaNaslov}>
-          {prosek ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-bordo-svetla px-4 py-1.5 text-bordo">
-              <svg viewBox="0 0 24 24" className="size-[18px] flex-none fill-current" aria-hidden="true">
-                <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
-              </svg>
-              <span className="font-naslov text-[16px] font-bold tracking-[-0.02em]">{T.ocenaVrednost.replace("{ocena}", prosek)}</span>
-              <span className="text-[11.5px] tabular-nums">({T.ocenaBroj.replace("{n}", String(ocena.broj_ocena))})</span>
-            </span>
-          ) : (
-            <span className="text-sm text-mastilo-2">{ocena === undefined ? "" : T.ocenaNema}</span>
+      {/* zaglavlje: korica levo, a desno naslov, autor, izdavač i prosečna ocena, pa se polica vidi bez skrolovanja;
+          kad za tekst nema mesta (vrlo uzak telefon, uvećana slova), prelazi ispod korice */}
+      <div className="mt-4 flex flex-wrap items-start gap-4">
+        <Korica knjiga={knjiga} autor={knjiga.autor} velicina="zaglavlje" />
+        <div className="min-w-[10rem] flex-1">
+          <h1 className="break-words font-naslov text-[22px] font-bold leading-[1.18] tracking-[-0.025em]">{knjiga.naslov}</h1>
+          <p className="mt-1 text-sm text-mastilo-2">{knjiga.autor || tekst.pretraga.knjiga.bezAutora}</p>
+          {(knjiga.izdavac || knjiga.godina || knjiga.zanrovi?.length > 0) && (
+            <p className="mt-1 text-[12.5px] text-mastilo-2">{[[knjiga.izdavac, knjiga.godina].filter(Boolean).join(", "), knjiga.zanrovi?.join(", ")].filter(Boolean).join(" · ")}</p>
           )}
-        </p>
+          <p className="mt-3" aria-label={T.ocenaNaslov}>
+            {prosek ? (
+              <span className="inline-flex flex-wrap items-center gap-x-2 rounded-srednji bg-bordo-svetla px-3 py-1.5 text-bordo">
+                <svg viewBox="0 0 24 24" className="size-[18px] flex-none fill-current" aria-hidden="true">
+                  <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+                </svg>
+                <span className="font-naslov text-[16px] font-bold tracking-[-0.02em]">{T.ocenaVrednost.replace("{ocena}", prosek)}</span>
+                <span className="text-[11.5px] tabular-nums">({T.ocenaBroj.replace("{n}", String(ocena.broj_ocena))})</span>
+              </span>
+            ) : (
+              <span className="text-sm text-mastilo-2">{ocena === undefined ? "" : T.ocenaNema}</span>
+            )}
+          </p>
+        </div>
       </div>
 
       {knjiga.opis && <Opis>{knjiga.opis}</Opis>}

@@ -14,7 +14,7 @@ const uPolje = (v) => (v == null ? "" : String(v));
 const samoCifre = (v) => v.replace(/\D/g, "").slice(0, String(NAJVISE_STRANA).length);
 
 // Stanje knjige na MOJOJ polici (Želim, Čitam, Pročitano) kao tri pločice sa ikonom, napredak po stranici (unos se otvara na
-// „Промени", a dok broj strana nije upisan stoji otvoren) i „Označi kao pročitano". Uklanjanje je običan link, uz potvrdu.
+// „Промени", a dok broj strana nije upisan stoji otvoren) i „Označi kao pročitano" (u istom redu sa „Промени"). Uklanjanje je običan link, uz potvrdu.
 export default function StanjePolice({ knjiga }) {
   const { clan } = useAuth();
   const [red, setRed] = useState(undefined); // undefined: učitava se; null: knjige nema na polici
@@ -127,16 +127,25 @@ export default function StanjePolice({ knjiga }) {
 
         {red?.status === "citam" && (
           <div className="space-y-3">
+            <h3 className="sr-only">{T.napredak}</h3>
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-semibold">{T.napredak}</h3>
+              {imaUkupno ? (
+                <p className="text-sm tabular-nums text-mastilo-2">{uredjujeStranu && brojUkupno !== null ? stranaOd(naKlizacu, brojUkupno) : stranaOd(red.strana ?? 0, red.ukupno_strana)}</p>
+              ) : (
+                <p aria-hidden="true" className="text-sm font-semibold">
+                  {T.napredak}
+                </p>
+              )}
               {imaProcenat && <span className="font-naslov text-[17px] font-bold tabular-nums tracking-[-0.03em] text-bordo">{T.procenat.replace("{n}", String(procenat))}</span>}
             </div>
             {imaProcenat && <TrakaNapretka procenat={procenat} oznaka={T.napredak} />}
             {imaUkupno && (
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm tabular-nums text-mastilo-2">{uredjujeStranu && brojUkupno !== null ? stranaOd(naKlizacu, brojUkupno) : stranaOd(red.strana ?? 0, red.ukupno_strana)}</p>
-                <button type="button" aria-expanded={uredjujeStranu} onClick={prebaciUnos} className={stil.malo}>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" aria-expanded={uredjujeStranu} onClick={prebaciUnos} className={`${stil.okvirno} min-w-[8.5rem] flex-1 px-3! text-sm!`}>
                   {uredjujeStranu ? T.zatvori : T.promeni}
+                </button>
+                <button type="button" disabled={zauzet} onClick={() => promeni("procitano")} className={`${stil.veliko} min-w-[8.5rem] flex-1 px-3! text-sm!`}>
+                  {T.oznaciProcitano}
                 </button>
               </div>
             )}
@@ -182,7 +191,8 @@ export default function StanjePolice({ knjiga }) {
 
         {red?.status === "procitano" && red.datum_kraja && <p className="text-xs text-mastilo-2">{T.kraj.replace("{datum}", formatDatum(red.datum_kraja))}</p>}
 
-        {red?.status === "citam" && (
+        {/* dok broj strana nije upisan, polja su otvorena, pa ovo dugme stoji ispod njih */}
+        {red?.status === "citam" && !imaUkupno && (
           <button type="button" disabled={zauzet} onClick={() => promeni("procitano")} className={`${stil.veliko} sm:mx-auto`}>
             {T.oznaciProcitano}
           </button>

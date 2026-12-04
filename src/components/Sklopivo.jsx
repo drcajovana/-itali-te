@@ -3,7 +3,7 @@ import { useId } from "react";
 // Kartica koja se otvara dodirom na naslov (stranica knjige: „Напишите утисак" i „Препоручи читаоцу"). Šta je upisano
 // čuva roditelj, pa se započet tekst ne gubi kad se kartica zatvori.
 // Isto na pretrazi, pod „Ne nalazite knjigu?" (tamo je naslov kartice h3, jer iznad stoji h2).
-export default function Sklopivo({ naslov, ikona, otvoreno, naPrebaci, children, nivo: Naslov = "h2" }) {
+export default function Sklopivo({ naslov, opis, ikona, otvoreno, naPrebaci, children, nivo: Naslov = "h2" }) {
   const id = useId();
   return (
     <div className="rounded-velik bg-povrsina shadow-senka">
@@ -14,7 +14,10 @@ export default function Sklopivo({ naslov, ikona, otvoreno, naPrebaci, children,
               {ikona}
             </svg>
           </span>
-          <span className="min-w-0 flex-1 font-naslov text-[15px] font-bold tracking-tight">{naslov}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-naslov text-[15px] font-bold tracking-tight">{naslov}</span>
+            {opis && <span className="block text-xs font-normal text-mastilo-2">{opis}</span>}
+          </span>
           <svg viewBox="0 0 24 24" className={`size-5 flex-none fill-none stroke-mastilo-2 stroke-[1.7] ${otvoreno ? "rotate-180" : ""}`} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
