@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import Dijalog from "../components/Dijalog.jsx";
 import Korica from "../components/Korica.jsx";
 import SlikajKoricu from "../components/SlikajKoricu.jsx";
+import Sklopivo from "../components/Sklopivo.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { izmeniKnjigu, obrisiKnjigu } from "../lib/knjige-admin.js";
@@ -389,6 +390,7 @@ export default function BibliotekarKnjige() {
   // posle izmene ili brisanja zbir i spisak izdavača se učitavaju ponovo
   const [osvezi, setOsvezi] = useState(0);
   const [otvorena, setOtvorena] = useState(null); // knjiga čiji su podaci otvoreni u dijalogu
+  const [filteriOtvoreni, setFilteriOtvoreni] = useState(false); // šest filtera i redosled su sklopljeni dok se ne zatraže
 
   useEffect(() => {
     if (upit.trim() === trazi) return;
@@ -483,6 +485,9 @@ export default function BibliotekarKnjige() {
   const g = grupeZbira(zbir.podaci);
   const opcijeIzd = opcijeIzdavaca(izdavaci.redovi, izdavac, T.izdavac);
   const opcijeZan = opcijeZanrova(zanrovi.redovi, zanr, T.zanr);
+  // koliko izbora (pored pretrage) nije podrazumevano: piše uz „Филтери", da se vidi i kad su sklopljeni
+  const brojIzbora = [izdavac, zanr, izvor, odluka, korica].filter(Boolean).length + (redosled !== "najnovije" ? 1 : 0);
+  const ponisti = () => postavi({ izvor: "", odluka: "", izdavac: "", korica: "", zanr: "", redosled: "najnovije" });
 
   return (
     <>
@@ -525,97 +530,108 @@ export default function BibliotekarKnjige() {
         )}
       </section>
 
-      {/* filteri: sve su padajući meniji (osim pretrage), u tri kolone na širokom ekranu */}
-      <section className={`${stil.karta} mt-4 grid gap-4 md:grid-cols-3`} aria-label={T.filter}>
-        <div>
+      {/* pretraga je uvek tu; ostali izbori (padajući meniji, u tri kolone na širokom ekranu) su pod „Филтери" */}
+      <section className="mt-4 space-y-3" aria-label={T.filter}>
+        <div className={stil.karta}>
           <label htmlFor="pregled-pretraga" className="text-sm font-medium text-mastilo-2">
             {T.pretraga}
           </label>
           <input id="pregled-pretraga" type="search" autoComplete="off" placeholder={T.pretragaPrazno} value={upit} onChange={(e) => setUpit(e.target.value)} className={`${stil.polje} mt-1.5`} />
         </div>
 
-        <div>
-          <label htmlFor="pregled-izdavac" className="text-sm font-medium text-mastilo-2">
-            {T.filterIzdavac}
-          </label>
-          <select id="pregled-izdavac" value={izdavac} onChange={(e) => postavi({ izdavac: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            <option value="">{T.sviIzdavaci}</option>
-            {opcijeIzd.map((o) => (
-              <option key={o.kljuc} value={o.kljuc}>
-                {o.natpis}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Sklopivo naslov={brojIzbora > 0 ? popuni(T.filterBroj, { n: brojIzbora }) : T.filter} ikona={<path d="M4 6h16M7 12h10M10 18h4" />} otvoreno={filteriOtvoreni} naPrebaci={() => setFilteriOtvoreni((o) => !o)}>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div>
+              <label htmlFor="pregled-izdavac" className="text-sm font-medium text-mastilo-2">
+                {T.filterIzdavac}
+              </label>
+              <select id="pregled-izdavac" value={izdavac} onChange={(e) => postavi({ izdavac: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sviIzdavaci}</option>
+                {opcijeIzd.map((o) => (
+                  <option key={o.kljuc} value={o.kljuc}>
+                    {o.natpis}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="pregled-zanr" className="text-sm font-medium text-mastilo-2">
-            {T.filterZanr}
-          </label>
-          <select id="pregled-zanr" value={zanr} onChange={(e) => postavi({ zanr: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            <option value="">{T.sviZanrovi}</option>
-            {opcijeZan.map((o) => (
-              <option key={o.kljuc} value={o.kljuc}>
-                {o.natpis}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div>
+              <label htmlFor="pregled-zanr" className="text-sm font-medium text-mastilo-2">
+                {T.filterZanr}
+              </label>
+              <select id="pregled-zanr" value={zanr} onChange={(e) => postavi({ zanr: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sviZanrovi}</option>
+                {opcijeZan.map((o) => (
+                  <option key={o.kljuc} value={o.kljuc}>
+                    {o.natpis}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="pregled-izvor" className="text-sm font-medium text-mastilo-2">
-            {T.filterIzvor}
-          </label>
-          <select id="pregled-izvor" value={izvor} onChange={(e) => postavi({ izvor: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            <option value="">{T.sve}</option>
-            {IZVORI.map((v) => (
-              <option key={v} value={v}>
-                {T.izvori[v]}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div>
+              <label htmlFor="pregled-izvor" className="text-sm font-medium text-mastilo-2">
+                {T.filterIzvor}
+              </label>
+              <select id="pregled-izvor" value={izvor} onChange={(e) => postavi({ izvor: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sve}</option>
+                {IZVORI.map((v) => (
+                  <option key={v} value={v}>
+                    {T.izvori[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="pregled-odluka" className="text-sm font-medium text-mastilo-2">
-            {T.filterOdluka}
-          </label>
-          <select id="pregled-odluka" value={odluka} onChange={(e) => postavi({ odluka: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            <option value="">{T.sve}</option>
-            {ODLUKE.map((v) => (
-              <option key={v} value={v}>
-                {T.odluke[v]}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div>
+              <label htmlFor="pregled-odluka" className="text-sm font-medium text-mastilo-2">
+                {T.filterOdluka}
+              </label>
+              <select id="pregled-odluka" value={odluka} onChange={(e) => postavi({ odluka: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sve}</option>
+                {ODLUKE.map((v) => (
+                  <option key={v} value={v}>
+                    {T.odluke[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="pregled-korica" className="text-sm font-medium text-mastilo-2">
-            {T.filterKorica}
-          </label>
-          <select id="pregled-korica" value={korica} onChange={(e) => postavi({ korica: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            <option value="">{T.sve}</option>
-            {KORICE.map((v) => (
-              <option key={v} value={v}>
-                {T.korice[v]}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div>
+              <label htmlFor="pregled-korica" className="text-sm font-medium text-mastilo-2">
+                {T.filterKorica}
+              </label>
+              <select id="pregled-korica" value={korica} onChange={(e) => postavi({ korica: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sve}</option>
+                {KORICE.map((v) => (
+                  <option key={v} value={v}>
+                    {T.korice[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-        <div>
-          <label htmlFor="pregled-redosled" className="text-sm font-medium text-mastilo-2">
-            {T.redosled}
-          </label>
-          <select id="pregled-redosled" value={redosled} onChange={(e) => postavi({ redosled: e.target.value })} className={`${stil.polje} mt-1.5`}>
-            {REDOSLEDI.map((v) => (
-              <option key={v} value={v}>
-                {T.redosledi[v]}
-              </option>
-            ))}
-          </select>
-        </div>
+            <div>
+              <label htmlFor="pregled-redosled" className="text-sm font-medium text-mastilo-2">
+                {T.redosled}
+              </label>
+              <select id="pregled-redosled" value={redosled} onChange={(e) => postavi({ redosled: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                {REDOSLEDI.map((v) => (
+                  <option key={v} value={v}>
+                    {T.redosledi[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {brojIzbora > 0 && (
+            <div className="mt-2 flex justify-center">
+              <button type="button" onClick={ponisti} className={stil.veza}>
+                {T.ponistiFiltere}
+              </button>
+            </div>
+          )}
+        </Sklopivo>
       </section>
 
       <section className="mt-5" aria-label={T.naslov}>

@@ -377,6 +377,8 @@ const cir = {
     korice: { bez: "Без корице", sa: "Са корицом" },
     bezKorice: "Без корице: {n}",
     filter: "Филтери",
+    filterBroj: "Филтери ({n})",
+    ponistiFiltere: "Поништи филтере",
     filterIzdavac: "Издавач",
     sviIzdavaci: "Сви издавачи",
     izdavac: { stavka: "{naziv} ({n})", bez: "Без издавача" },
