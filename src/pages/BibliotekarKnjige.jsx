@@ -368,7 +368,7 @@ function RedKnjige({ k, naOtvori }) {
   );
 }
 
-// Ekran „Све књиге" (/bibliotekar/knjige): na vrhu zbir i filteri, ispod mreža knjiga sa brojem čitalaca; klik na karticu otvara podatke o knjizi,
+// Ekran „Све књиге" (/bibliotekar/knjige): na vrhu zbir, pretraga i filteri (zbir i filteri su sklopljeni), ispod mreža knjiga sa brojem čitalaca; klik na karticu otvara podatke o knjizi,
 // a tamo su izmena i brisanje (samo administrator). Samo za bibliotekare i administratore (RutaZaBibliotekare je udobnost; funkcije iz 0024
 // vraćaju prazno svima ostalima, a RLS štiti izmenu i brisanje). Ekran ne dobija nikakav trag do člana: nema unosioca, nema imena, nema
 // onoga ko je knjigu stavio na policu.
@@ -390,6 +390,7 @@ export default function BibliotekarKnjige() {
   // posle izmene ili brisanja zbir i spisak izdavača se učitavaju ponovo
   const [osvezi, setOsvezi] = useState(0);
   const [otvorena, setOtvorena] = useState(null); // knjiga čiji su podaci otvoreni u dijalogu
+  const [zbirOtvoren, setZbirOtvoren] = useState(false); // zbir je sklopljen: u naslovu piše samo ukupan broj
   const [filteriOtvoreni, setFilteriOtvoreni] = useState(false); // šest filtera i redosled su sklopljeni dok se ne zatraže
 
   useEffect(() => {
@@ -493,40 +494,41 @@ export default function BibliotekarKnjige() {
     <>
       <h1 className={`${stil.naslov} pt-2`}>{T.naslov}</h1>
 
-      {/* zbir: ukupno + po izvoru + po odluci, u jednom redu na širokom ekranu */}
-      <section className={`${stil.karta} mt-4`} aria-label={T.ukupno}>
-        {!zbir.ucitano && <Skeleton blokova={1} visina="h-[318px] md:h-[150px]" razmak="" />}
-        {zbir.greska && (
-          <p role="alert" className="text-sm font-medium text-bordo">
+      {/* zbir: u naslovu ukupan broj, a po izvoru i po odluci kad se otvori (u jednom redu na širokom ekranu) */}
+      <section className="mt-4" aria-label={T.ukupno}>
+        {zbir.greska ? (
+          <p role="alert" className={`${stil.karta} text-sm font-medium text-bordo`}>
             {T.zbirGreska}
           </p>
-        )}
-        {zbir.podaci && (
-          <div className="md:grid md:grid-cols-[190px_minmax(0,1fr)_minmax(0,1fr)] md:gap-6">
-            <div>
-              <p className="text-xs font-medium text-mastilo-2">{T.ukupno}</p>
-              <p className="font-naslov text-[40px] font-extrabold leading-none tracking-[-0.04em] text-bordo">{g.ukupno}</p>
-              <p className="mt-1 text-xs text-mastilo-2">{T.ukupnoPomoc}</p>
-              {g.spojenih > 0 && <p className="text-xs text-mastilo-2">{popuni(T.spojenih, { n: g.spojenih })}</p>}
-              <p className="mt-1 text-xs font-medium text-bordo">{popuni(T.bezKorice, { n: g.bezKorice })}</p>
-            </div>
-            <div>
-              <h2 className="mt-4 text-sm font-semibold md:mt-0">{T.poIzvoru}</h2>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {g.izvori.map((x) => (
-                  <Broj key={x.kljuc} broj={x.broj} natpis={T.izvori[x.kljuc]} />
-                ))}
+        ) : (
+          <Sklopivo naslov={zbir.podaci ? popuni(T.ukupnoBroj, { n: g.ukupno }) : T.ukupno} ikona={<path d="M5 20V11M12 20V4M19 20v-6" />} otvoreno={zbirOtvoren} naPrebaci={() => setZbirOtvoren((o) => !o)}>
+            {!zbir.ucitano && <Skeleton blokova={1} visina="h-[318px] md:h-[150px]" razmak="" />}
+            {zbir.podaci && (
+              <div className="md:grid md:grid-cols-[190px_minmax(0,1fr)_minmax(0,1fr)] md:gap-6">
+                <div>
+                  <p className="text-xs text-mastilo-2">{T.ukupnoPomoc}</p>
+                  {g.spojenih > 0 && <p className="text-xs text-mastilo-2">{popuni(T.spojenih, { n: g.spojenih })}</p>}
+                  <p className="mt-1 text-xs font-medium text-bordo">{popuni(T.bezKorice, { n: g.bezKorice })}</p>
+                </div>
+                <div>
+                  <h2 className="mt-4 text-sm font-semibold md:mt-0">{T.poIzvoru}</h2>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {g.izvori.map((x) => (
+                      <Broj key={x.kljuc} broj={x.broj} natpis={T.izvori[x.kljuc]} />
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h2 className="mt-4 text-sm font-semibold md:mt-0">{T.poOdluci}</h2>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    {g.odluke.map((x) => (
+                      <Broj key={x.kljuc} broj={x.broj} natpis={T.odluke[x.kljuc]} />
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div>
-              <h2 className="mt-4 text-sm font-semibold md:mt-0">{T.poOdluci}</h2>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {g.odluke.map((x) => (
-                  <Broj key={x.kljuc} broj={x.broj} natpis={T.odluke[x.kljuc]} />
-                ))}
-              </div>
-            </div>
-          </div>
+            )}
+          </Sklopivo>
         )}
       </section>
 
