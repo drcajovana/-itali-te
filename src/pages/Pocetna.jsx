@@ -4,9 +4,9 @@ import Skeleton from "../components/Skeleton.jsx";
 import Korica from "../components/Korica.jsx";
 import PlocicaKnjige from "../components/PlocicaKnjige.jsx";
 import RedosledPolice from "../components/RedosledPolice.jsx";
-import TrakaNapretka from "../components/TrakaNapretka.jsx";
+import KlizacStrane from "../components/KlizacStrane.jsx";
 import { useAuth } from "../lib/auth-context.js";
-import { dobaDana, grupisiPolicu, oblikBroja, podrazumevanaKartica, prikazaniNapredak, promeneRedosleda } from "../lib/polica-logika.js";
+import { dobaDana, grupisiPolicu, oblikBroja, podrazumevanaKartica, promeneRedosleda } from "../lib/polica-logika.js";
 import { postaviRedosled, ucitajPolicu } from "../lib/polica.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -43,6 +43,11 @@ export default function Pocetna() {
   const kartica = izabrana ?? podrazumevanaKartica(grupe);
   const ime = clan.nadimak || String(clan.ime ?? "").split(/\s+/)[0];
   const uToku = grupe.citam.length;
+
+  // Sačuvana strana sa klizača na kartici: red u listi dobija nove vrednosti (knjiga ostaje), bez ponovnog učitavanja.
+  function upisanNapredak(novi) {
+    setStanje((st) => ({ ...st, redovi: st.redovi.map((r) => (r.id === novi.id ? { ...r, ...novi } : r)) }));
+  }
 
   // Novi poredak jedne grupe: odmah se vidi na ekranu, pa se upisuje. Ako upis ne uspe, polica se ponovo učita iz baze.
   function promeniPoredak(poredak) {
@@ -102,25 +107,15 @@ export default function Pocetna() {
           <section className="mt-4" aria-label={T.uToku}>
               <ul className="space-y-3">
                 {grupe.citam.map((r) => (
-                  <li key={r.id}>
-                    <Link to={`/knjiga/${r.knjiga.id}`} className={`${stil.karta} flex min-h-11 gap-[15px] transition active:scale-[.988]`}>
+                  <li key={r.id} className={`${stil.karta} space-y-3`}>
+                    <Link to={`/knjiga/${r.knjiga.id}`} className="flex min-h-11 gap-[15px] transition active:scale-[.988]">
                       <Korica knjiga={r.knjiga} autor={r.knjiga.autor} velicina="glavna" />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="font-naslov text-lg font-bold leading-[1.18] tracking-[-0.025em]">{r.knjiga.naslov}</span>
                         {r.knjiga.autor && <span className="mt-[3px] text-[13.5px] text-mastilo-2">{r.knjiga.autor}</span>}
-                        <span className="mt-auto pt-3">
-                          <TrakaNapretka procenat={prikazaniNapredak(r)} />
-                        </span>
-                        <span className="mt-2 flex items-center justify-between gap-2 text-[12px] tabular-nums text-mastilo-2">
-                          <span>
-                            {r.strana != null && r.ukupno_strana
-                              ? T.napredakStrana.replace("{n}", String(r.strana)).replace("{ukupno}", String(r.ukupno_strana))
-                              : T.napredakPostotak.replace("{n}", String(prikazaniNapredak(r)))}
-                          </span>
-                          {r.strana != null && r.ukupno_strana && <span className="font-semibold text-bordo">{T.procenat.replace("{n}", String(prikazaniNapredak(r)))}</span>}
-                        </span>
                       </span>
                     </Link>
+                    <KlizacStrane red={r} onRed={(novi) => upisanNapredak(novi)} />
                   </li>
                 ))}
               </ul>
