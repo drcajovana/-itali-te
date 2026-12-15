@@ -1211,12 +1211,11 @@ faza("12. Ograničenje za iz-linka zavisi od uloge (čita se na serveru, iz baze
   // posebno po kanti: bibliotekar koji je potrošio 200 za linkove i dalje sme da pretražuje Google (30)
   googleOdgovor = () => new Response(JSON.stringify({ items: [STAVKA] }), { status: 200 });
   const g = await z(googleHandler, { token: "tok-bib", telo: { naslov: "x" } });
-  provera("posle potrošenih 200 linkova bibliotekar i dalje sme Google (druga kanta, granica 30)", g.status === 200, g.status);
-  provera("Google pretraga uvek ide u opštu kanticu sa granicom 30 (i za bibliotekara), bez čitanja uloge",
-    stanje.pozivi.at(-1).kanta === "api" && stanje.pozivi.at(-1).najvise === 30, stanje.pozivi.at(-1));
-  const ranijeCitanje2 = stanje.citanjaUloge;
+  provera("posle potrošenih 200 linkova bibliotekar i dalje sme Google (druga kanta)", g.status === 200, g.status);
+  provera("Google pretraga bibliotekara ide u svoju kantu „google:bibliotekar” sa granicom 200 (skeniranje bar-koda pri unosu u fond)",
+    stanje.pozivi.at(-1).kanta === "google:bibliotekar" && stanje.pozivi.at(-1).najvise === 200, stanje.pozivi.at(-1));
   await z(googleHandler, { token: "tok-a", telo: { naslov: "y" } });
-  provera("Google pretraga ne čita ulogu (ne treba joj)", stanje.citanjaUloge === ranijeCitanje2, stanje.citanjaUloge - ranijeCitanje2);
+  provera("Google pretraga čitaoca ostaje u opštoj kanti sa granicom 30", stanje.pozivi.at(-1).kanta === "api" && stanje.pozivi.at(-1).najvise === 30, stanje.pozivi.at(-1));
 
   // promena uloge: nova kanta, brojanje se ne nasleđuje
   CLANOVI["tok-c"].uloga = "bibliotekar";
@@ -1589,7 +1588,7 @@ faza("14. Korica sa linka (api/korica-iz-linka.js): samo bibliotekar, slika se p
     const kod = readFileSync(new URL("../api/korica-iz-linka.js", import.meta.url), "utf8") + readFileSync(new URL("../api/_lib/slika.js", import.meta.url), "utf8");
     provera("korica-iz-linka ne menja veličinu slike na serveru i ne koristi biblioteke za slike", !/sharp|jimp|canvas|imagemagick|gm\(|resize/i.test(kod.replace(/\/\/.*$/gm, "")));
     const paket = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) tri paketa @dnd-kit za prevlačenje knjiga na polici (0033) i tri paketa za čitanje teksta sa slike na uređaju (tesseract.js i srpski podaci za ćirilicu i latinicu, odobrila vlasnica)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "@tesseract.js-data/srp", "@tesseract.js-data/srp_latn", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss", "tesseract.js"]), Object.keys(paket.dependencies));
+    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) tri paketa @dnd-kit za prevlačenje knjiga na polici (0033)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
     const sql14 = readFileSync(new URL("../supabase/migrations/0014_korice_preuzeto.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "");
     provera("migracija 0014: kolona korice_poreklo, izvor 'preuzeto', bucket 1.5 MB (1572864), okidač prati korice_poreklo",
       /add column if not exists korice_poreklo text/.test(sql14) && /'preuzeto'\)\)/.test(sql14) && /1572864/.test(sql14) && /update of korice_url, korice_izvor, korice_poreklo/.test(sql14));
@@ -1876,65 +1875,57 @@ faza("16a. Skeniranje bar-koda (skener-logika.js, skener.js, SkenerKoda.jsx, Pre
   provera("skener: vercel.json dozvoljava kameru samo ovoj stranici (camera=(self)), mikrofon i lokacija ostaju zabranjeni", /"camera=\(self\), microphone=\(\), geolocation=\(\)"/.test(izvor("vercel.json")));
 }
 
-faza("16d. Skeniranje teksta kamerom za beleške (ocr-logika.js, ocr.js, SkenerTeksta.jsx, vite-ocr-plugin, tekst)");
+faza("16d. Unos knjiga u fond skeniranjem bar-koda (unos-skeniranjem.js, BibliotekarUnos, KarticaUnosa, tekst, api)");
 {
-  const O = await import("../src/lib/ocr-logika.js");
+  const U = await import("../src/lib/unos-skeniranjem.js");
+  const { pocetnaForma, urediUnos } = await import("../src/lib/unos-knjiga.js");
+  const { granicaGoogle, KANTA_GOOGLE_BIBLIOTEKAR } = await import("../api/_lib/zajednicko.js");
   const TT = (await import("../src/lib/tekst.js")).tekst;
   const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const bezKom = (t) => t.replace(/\/\/.*$/gm, "");
 
-  provera("ocr: slika se umanjuje tako da duža strana ne pređe 1800 px, razmera ostaje, manja slika se ne dira", JSON.stringify(O.novaVelicina(3600, 1800)) === JSON.stringify({ sirina: 1800, visina: 900 }) && JSON.stringify(O.novaVelicina(1200, 4000, 2000)) === JSON.stringify({ sirina: 600, visina: 2000 }) && JSON.stringify(O.novaVelicina(800, 600)) === JSON.stringify({ sirina: 800, visina: 600 }) && JSON.stringify(O.novaVelicina(1800, 10)) === JSON.stringify({ sirina: 1800, visina: 10 }));
-  provera("ocr: pismo bira jezik: ćirilica srp, latinica srp_latn", O.JEZIK_PISMA.cirilica === "srp" && O.JEZIK_PISMA.latinica === "srp_latn" && O.PISMA.length === 2);
-  provera("ocr: pročitan tekst: redovi iste rečenice se spajaju, prazan red ostaje kraj pasusa samo iza kraja rečenice, inače se redovi spajaju", O.urediProcitanTekst("Први ред\nдруги ред.\n\n\nНови пасус\nкрај.\n") === "Први ред други ред.\n\nНови пасус крај." && O.urediProcitanTekst("Први ред\n\nдруги ред\n\nкрај.") === "Први ред други ред крај.");
-  provera("ocr: reč prelomljena crticom se spaja samo ako sledeći red počinje malim slovom", O.urediProcitanTekst("чита-\nоци воле") === "читаоци воле" && O.urediProcitanTekst("Пример -\nНови ред") === "Пример - Нови ред" && O.urediProcitanTekst("Сава-\nДунав") === "Сава- Дунав");
-  provera("ocr: višestruki razmaci i razmaci sa krajeva se skidaju, \\r\\n se tretira kao novi red, meka crtica nestaje, prazno daje prazno", O.urediProcitanTekst("  а   б \u00a0 в  \r\n  г ") === "а б в г" && O.urediProcitanTekst("ка\u00adко") === "како" && O.urediProcitanTekst("") === "" && O.urediProcitanTekst(null) === "" && O.urediProcitanTekst(" \n \n ") === "");
-  provera("ocr: ubacivanje: iza postojećeg teksta, odvojeno praznim redom; prazno polje dobija samo pročitano; preko granice se skraćuje", JSON.stringify(O.ubaciProcitano("Moje", "Citat", 100)) === JSON.stringify({ tekst: "Moje\n\nCitat", skraceno: false }) && JSON.stringify(O.ubaciProcitano("", " Citat ", 100)) === JSON.stringify({ tekst: "Citat", skraceno: false }) && JSON.stringify(O.ubaciProcitano("Moje  \n", "", 100)) === JSON.stringify({ tekst: "Moje", skraceno: false }) && O.ubaciProcitano("a".repeat(10), "b".repeat(10), 15).tekst.length === 15 && O.ubaciProcitano("a".repeat(10), "b".repeat(10), 15).skraceno === true);
-  provera("ocr: greške: slika koja se ne otvara je „slika”, sve ostalo „opsta”", O.greskaCitanja({ kod: "slika" }) === "slika" && O.greskaCitanja({ name: "InvalidStateError" }) === "slika" && O.greskaCitanja(new Error("x")) === "opsta" && O.greskaCitanja(null) === "opsta");
+  const ISBN = "9788652126033";
+  const google = [
+    { naslov: "Druga knjiga", autori: ["X"], izdavac: "Y", godina: 2001, isbn: "9788652126040" },
+    { naslov: "  Prava   knjiga ", autori: [" Ana  A ", "", "Bojan B"], izdavac: "Laguna", godina: "2020", isbn: "86-521-2603-3".replace(/^/, "978-"), opis: "Opis iz Google-a", korica: "https://books.google.com/x.jpg", url: "https://books.google.com/y", izvor: "google_books" },
+  ];
+  const r = U.izaberiPoIsbnu(google, ISBN);
+  provera("skeniranje: iz Google odgovora se uzima samo zapis sa baš skeniranim ISBN-om (ne prvi u nizu), podaci se uređuju", r?.naslov === "Prava knjiga" && r.isbn === ISBN && JSON.stringify(r.autori) === JSON.stringify(["Ana A", "Bojan B"]) && r.izdavac === "Laguna" && r.godina === 2020, r);
+  provera("skeniranje: do kartice NIKAD ne stižu opis, korica, adresa ni izvor iz Google-a (samo naslov, autor, izdavač, godina, ISBN)", JSON.stringify(Object.keys(r).sort()) === JSON.stringify(["autori", "godina", "isbn", "izdavac", "naslov"]), Object.keys(r));
+  provera("skeniranje: bez zapisa sa tim ISBN-om, bez naslova, bez niza ili sa neispravnim ISBN-om nema rezultata", U.izaberiPoIsbnu([google[0]], ISBN) === null && U.izaberiPoIsbnu([{ isbn: ISBN, naslov: " " }], ISBN) === null && U.izaberiPoIsbnu(null, ISBN) === null && U.izaberiPoIsbnu(google, "123") === null && U.izaberiPoIsbnu([{ naslov: "A", isbn: "8652126038" }], ISBN)?.isbn === ISBN);
 
-  const ocr = bezKom(izvor("src/lib/ocr.js"));
-  provera("ocr: sve datoteke za čitanje se uzimaju sa našeg sajta (/ocr), nigde CDN ni spoljna adresa, a biblioteka se učitava tek na zahtev", /workerPath: \x60\$\{koren\}\/worker\.min\.js\x60/.test(ocr) && /corePath: \x60\$\{koren\}\/core\x60/.test(ocr) && /langPath: \x60\$\{koren\}\/lang\x60/.test(ocr) && /window\.location\.origin\}\/ocr/.test(ocr) && !/https?:\/\/|cdn|jsdelivr|unpkg/i.test(ocr) && /await import\("tesseract\.js"\)/.test(ocr) && !/from "tesseract\.js"/.test(ocr + bezKom(izvor("src/components/SkenerTeksta.jsx")) + bezKom(izvor("src/components/Beleske.jsx"))));
-  provera("ocr: čitač se gasi posle posla i pri prekidu (memorija), a zatvaranje dijaloga prekida čitanje", /radnik\?\.terminate\(\)/.test(ocr) && /otkazi\(\)/.test(ocr) && /posao\.current\?\.otkazi\(\)/.test(izvor("src/components/SkenerTeksta.jsx")));
-  provera("ocr: slika se ne šalje i ne čuva (nema fetch, supabase, FileReader, upload, localStorage)", !/fetch\(|supabase|FileReader|upload|localStorage|sessionStorage|toDataURL|XMLHttpRequest|sendBeacon/i.test(ocr + bezKom(izvor("src/components/SkenerTeksta.jsx")) + O.novaVelicina.toString()));
-  const sk = izvor("src/components/SkenerTeksta.jsx");
-  provera("ocr: dva izbora slike (kamera sa capture i galerija bez njega), pismo se bira, rezultat se proverava u polju pre ubacivanja", /capture="environment"/.test(sk) && (sk.match(/type="file" accept="image\/\*"/g) ?? []).length === 2 && /PISMA\.map/.test(sk) && /id="procitan-tekst"/.test(sk) && /onTekst\(rezultat\.trim\(\)\)/.test(sk));
-  const be = izvor("src/components/Beleske.jsx");
-  provera("ocr: dugme „Скенирај текст” je u obrascu (nova i izmena) samo ako uređaj to ume, a pročitano se ubacuje kroz ubaciProcitano uz granicu od 2000", /podrzanOcr\(\)/.test(be) && /onSkeniraj=\{moze \? \(\) => setSkeniranje\("nova"\) : null\}/.test(be) && /onSkeniraj=\{moze \? \(\) => setSkeniranje\(b\.id\) : null\}/.test(be) && /ubaciProcitano\(trenutni\.tekst, procitano, NAJDUZA_BELESKA\)/.test(be) && /\{onSkeniraj && \(/.test(be));
-  const plugin = izvor("scripts/vite-ocr-plugin.mjs");
-  const vite = izvor("vite.config.js");
-  provera("ocr: Vite dodatak stavlja program, tri jezgra i oba jezika u /ocr, a Service Worker ih ne ubacuje u keš pri instalaciji", ["ocr/worker.min.js", "ocr/core/tesseract-core-lstm.wasm.js", "ocr/core/tesseract-core-simd-lstm.wasm.js", "ocr/core/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/lang/srp.traineddata.gz", "ocr/lang/srp_latn.traineddata.gz"].every((x) => plugin.includes('"' + x + '"')) && /4\.0\.0_best_int/.test(plugin) && /ocrDatoteke\(\)/.test(vite) && /globIgnores: \["og\.png", "ocr\/\*\*"\]/.test(vite));
-  const paket = JSON.parse(izvor("package.json"));
-  provera("ocr: paketi su u package.json (tesseract.js i srpski podaci za ćirilicu i latinicu)", Boolean(paket.dependencies["tesseract.js"] && paket.dependencies["@tesseract.js-data/srp"] && paket.dependencies["@tesseract.js-data/srp_latn"]));
-  const ts = TT.beleske.skener;
-  {
-    const w = (text, confidence) => ({ text, confidence });
-    const data = { text: "x", confidence: 50, blocks: [{ paragraphs: [
-      { lines: [
-        { text: "", confidence: 70, words: [w("Г", 40), w("људи", 92), w("|", 80), w(":", 20), w("а", 95)] },
-        { text: "", confidence: 75, words: [w("___", 75)] },
-        { text: "", confidence: 90, words: [w("Нико", 93), w("–", 88), w("сме", 90), w("ћћ", 10), w("рад", 90)] },
-      ] },
-      { lines: [{ text: "смеће", confidence: 20, words: [w("смеће", 20)] }] },
-    ] }] };
-    const o = O.ocistiCitanje(data);
-    provera("ocr: čišćenje čitanja: šum (| _ :) se izbacuje, nesigurna reč i usamljeno nesigurno slovo postaju „…”, red bez sigurne reči i red sa slabom pouzdanošću nestaju, crtica između reči ostaje, a pouzdanost pada srazmerno izostavljenim rečima", o.tekst === "… људи а\nНико – сме … рад" && o.pouzdanost > 55 && o.pouzdanost < 70);
-    provera("ocr: čišćenje čitanja: pasusi ostaju odvojeni praznim redom; bez redova uzima se ceo tekst i ukupna pouzdanost", O.ocistiCitanje({ blocks: [{ paragraphs: [{ lines: [{ text: "Први", confidence: 90 }] }, { lines: [{ text: "Други", confidence: 90 }] }] }] }).tekst === "Први\n\nДруги" && JSON.stringify(O.ocistiCitanje({ text: "abc", confidence: 77 })) === JSON.stringify({ tekst: "abc", pouzdanost: 77 }) && O.ocistiCitanje(null).tekst === "");
-    provera("ocr: bolje čitanje: veća pouzdanost pobeđuje, prazno čitanje nikad ne pobeđuje, bez drugog ostaje prvo", O.izaberiBolje({ tekst: "a", pouzdanost: 60 }, { tekst: "b", pouzdanost: 70 }).tekst === "b" && O.izaberiBolje({ tekst: "a", pouzdanost: 80 }, { tekst: "b", pouzdanost: 70 }).tekst === "a" && O.izaberiBolje({ tekst: "a", pouzdanost: 10 }, { tekst: " ", pouzdanost: 99 }).tekst === "a" && O.izaberiBolje({ tekst: "", pouzdanost: 0 }, { tekst: "b", pouzdanost: 5 }).tekst === "b" && O.izaberiBolje({ tekst: "a", pouzdanost: 1 }, null).tekst === "a");
-    provera("ocr: upozorenje se prikazuje ispod 75, drugi pokušaj ispod 85, a nepoznata pouzdanost se tretira kao nesigurna", O.jeNesigurno(74) && !O.jeNesigurno(75) && O.jeNesigurno(NaN) && O.jeNesigurno(undefined) && O.UPOZORI_ISPOD === 75 && O.DRUGI_POKUSAJ_ISPOD === 85);
-    // pojačavanje: tamna linija teksta na pozadini koja tamni sleva nadesno (senka); sa obe strane tekst postaje crn, pozadina bela
-    const sir = 120, vis = 60;
-    const sivi = new Uint8Array(sir * vis);
-    for (let y = 0; y < vis; y++) for (let x = 0; x < sir; x++) {
-      const pozadina = Math.round(230 - (x / sir) * 120); // 230 → 110
-      sivi[y * sir + x] = y >= 26 && y <= 33 && x % 12 < 8 && x > 5 && x < sir - 5 ? pozadina - 70 : pozadina;
-    }
-    const crnobelo = O.pojacajSive(sivi, sir, vis);
-    const na = (x, y) => crnobelo[y * sir + x];
-    provera("ocr: pojačana slika je crno-bela (samo 0 i 255), a tekst je crn i na svetlom i na zasenčenom kraju, pozadina bela", crnobelo.length === sir * vis && crnobelo.every((v) => v === 0 || v === 255) && na(15, 29) === 0 && na(111, 29) === 0 && na(15, 10) === 255 && na(111, 10) === 255 && na(sir - 8, 50) === 255);
-    const oc = bezKom(izvor("src/lib/ocr.js"));
-    provera("ocr: čitanje ide u dva prolaza (osnovna slika, pa pojačana ako je čitač nesiguran), redovi se traže od čitača, a čišćenje se primenjuje na oba", /ocistiCitanje\(data\)/.test(oc) && /recognize\(platno, \{\}, \{ text: true, blocks: true \}\)/.test(oc) && /DRUGI_POKUSAJ_ISPOD/.test(oc) && /izaberiBolje\(rezultat, await procitaj\(slika\.pojacano\(\)\)\)/.test(oc) && /pojacajSive\(/.test(oc));
-    provera("ocr: ekran upozorava na nesigurno čitanje i javlja drugi pokušaj; tekstovi postoje (ćirilica)", /jeNesigurno\(pouzdanost\)/.test(izvor("src/components/SkenerTeksta.jsx")) && /\{nesigurno && \(/.test(izvor("src/components/SkenerTeksta.jsx")) && /[А-Яа-я]/.test(ts.nesigurno) && /[А-Яа-я]/.test(ts.drugi) && /светл/.test(ts.uputstvo));
-  }
-  provera("ocr: tekstovi skeniranja postoje (ćirilica), uz poruku za svaku grešku", ["dugme", "naslov", "uputstvo", "pismo", "slikaj", "izaberi", "priprema", "prviPut", "cita", "napredak", "rezultat", "rezultatPomoc", "ubaci", "ponovo", "otkazi", "skraceno"].every((x) => /[А-Яа-я]/.test(ts[x])) && ["prazno", "slika", "opsta"].every((x) => /[А-Яа-я]/.test(ts.greske[x])) && /[А-Яа-я]/.test(ts.pisma.cirilica) && /[А-Яа-я]/.test(ts.pisma.latinica));
+  const red = { id: "k1", naslov: "Igračka-plačka", autor: "Hana Pišćević", izdavac: "Booka", godina: 2024, isbn: ISBN, u_fondu: false, broj_primeraka: 0, broj_slobodnih: 0 };
+  provera("skeniranje: postojeća knjiga se nalazi po ISBN-13 (i kad je u redu ISBN-10 ili sa crticama), druge ne", U.postojecaPoIsbnu([{ ...red, isbn: "978-86-521-2603-3" }, { ...red, id: "k2", isbn: "9788652126040" }], ISBN)?.id === "k1" && U.postojecaPoIsbnu([{ ...red, isbn: "9788652126040" }], ISBN) === undefined && U.postojecaPoIsbnu(null, ISBN) === undefined);
+
+  const p = U.pocetnoStanjeSkenirane({ isbn: ISBN, postojeca: red, rezultat: null });
+  provera("skeniranje: knjiga koja već postoji dobija status „postoji” i okvir sa tim zapisom (dodavanje primerka je stavlja u fond), bez Google upita", p.status === "postoji" && p.duplikati.poIsbn[0] === red && p.duplikati.poTekstu.length === 0 && p.podaci.naslov === "Igračka-plačka" && p.rezultat === null, p);
+  const n = U.pocetnoStanjeSkenirane({ isbn: ISBN, postojeca: undefined, rezultat: r });
+  provera("skeniranje: nova knjiga sa podacima je „prepoznato”, bez okvira duplikata; bez autora je „delimično”", n.status === "prepoznato" && n.duplikati === null && n.podaci === r && U.pocetnoStanjeSkenirane({ isbn: ISBN, rezultat: { ...r, autori: [] } }).status === "delimicno");
+  const d = U.pocetnoStanjeSkenirane({ isbn: ISBN });
+  provera("skeniranje: kad podataka nema, kartica ima samo ISBN i „delimično” je (bibliotekar upisuje naslov i autora)", d.status === "delimicno" && d.podaci.isbn === ISBN && d.podaci.naslov === "" && d.rezultat === null);
+
+  // skenirana knjiga ide kroz isto čuvanje kao ostale: početno „Imamo”, 1 primerak, odluka „imamo” i datum, u_fondu = true
+  const forma = pocetnaForma(n.podaci);
+  provera("skeniranje: kartica počinje kao „Imamo” sa 1 primerkom (to je razlog skeniranja)", forma.stanje === "fond" && forma.primerci === "1" && forma.isbn === ISBN && forma.opis === "" && forma.naslov === "Prava knjiga");
+  const u = urediUnos(forma, { uneoId: "bib-1", sada: new Date("2026-12-15T10:00:00Z") });
+  provera("skeniranje: čuvanje upisuje knjigu u fond automatski (u_fondu, izvor fond, odluka „imamo”, 1 slobodan primerak), bez opisa i korice", u.ok && u.red.u_fondu === true && u.red.izvor === "fond" && u.red.odluka_nabavke === "imamo" && u.red.broj_primeraka === 1 && u.red.broj_slobodnih === 1 && u.red.opis === null && !("korice_url" in u.red) && u.red.isbn === ISBN && u.red.uneo_id === "bib-1", u.red);
+
+  // ista knjiga dvaput na spisku
+  const stavke = [{ id: "a", isbn: ISBN, status: "prepoznato", forma: { isbn: ISBN } }, { id: "b", isbn: "9788652126040", sacuvano: { id: "z" }, forma: { isbn: "9788652126040" } }];
+  provera("skeniranje: ista knjiga se ne dodaje dvaput na spisak (nađe se postojeća kartica), a već sačuvana kartica se ne računa", U.karticaZaIsbn(stavke, "978-86-521-2603-3")?.id === "a" && U.karticaZaIsbn(stavke, "9788652126040") === undefined && U.karticaZaIsbn(stavke, "123") === undefined);
+
+  // server: Google pretraga osoblja ima svoju kantu
+  const gb = granicaGoogle("bibliotekar");
+  provera("api: Google pretraga bibliotekara i administratora ima svoju kantu sa granicom 200, ostali ostaju na opštoj sa 30", gb.kanta === "google:bibliotekar" && gb.kanta === KANTA_GOOGLE_BIBLIOTEKAR && gb.najvise === 200 && granicaGoogle("administrator").najvise === 200 && granicaGoogle("clan").kanta === "api" && granicaGoogle("clan").najvise === 30 && granicaGoogle(null).najvise === 30);
+  provera("api: pretraga-google.js prosleđuje granicaGoogle obradi (uloga se čita na serveru)", /ogranicenje: granicaGoogle/.test(izvor("api/pretraga-google.js")));
+
+  const un = izvor("src/pages/BibliotekarUnos.jsx");
+  provera("ekran unosa: dugme „Скенирај бар-код књиге” je samo gde uređaj ume, otvara isti dijalog i kameru kao pretraga, kamera ne ostaje uključena", /podrzanSkener\(\)/.test(un) && /\{skenerMoze && \(/.test(un) && /<SkenerKoda onIsbn=\{naSkeniranoIsbn\}/.test(un) && /<Dijalog naslov=\{T\.skener\.naslov\}/.test(un) && /setSkeniram\(false\);\n\s+const vec/.test(un));
+  provera("ekran unosa: prvo se gleda naša baza, Google tek za knjigu koje nema; podaci idu kroz izaberiPoIsbnu (bez korice i opisa)", /pretraziNasuBazu\(isbn\)/.test(un) && /if \(!postojeca\)/.test(un) && /izaberiPoIsbnu\(await pretraziGoogle\(isbn\), isbn\)/.test(un) && !/\b(korica|opis|url|izvor)\s*:/.test(izvor("src/lib/unos-skeniranjem.js").replace(/\/\/.*$/gm, "")));
+  provera("ekran unosa: skenirane kartice koje čekaju čuvanje ostaju kad se posle toga čitaju adrese", /\.filter\(\(x\) => !x\.link && !x\.sacuvano\)/.test(un));
+  const kar = izvor("src/components/KarticaUnosa.jsx");
+  provera("kartica: skenirana kartica (bez adrese) prikazuje ISBN umesto linka, a knjiga koja već postoji nema „Sačuvaj” nego samo dodavanje primerka", /\{link \? \(/.test(kar) && /T\.skener\.skenirano/.test(kar) && /status === "postoji" && duplikati/.test(kar) && /postoji: "bg-linija"/.test(kar));
+  const tu = TT.unos;
+  provera("tekstovi skeniranja pri unosu postoje (ćirilica), uz status „Већ у бази” i poruku kad podaci nisu nađeni", ["naslov", "uvod", "dugme", "vecNaSpisku", "skenirano", "googleNije"].every((k) => /[А-Яа-я]/.test(tu.skener[k])) && /[А-Яа-я]/.test(tu.status.postoji) && /[А-Яа-я]/.test(tu.delimicnoSkenirano));
 }
 
 faza("16c. Privatne beleške i citati (beleske-logika.js, beleske.js, Beleske.jsx, pravila, migracija 0036)");
@@ -2695,7 +2686,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       provera("index.html: aplikacija je za članove, pretraživači je ne indeksiraju (noindex); spisak za objavu postoji u docs/objava.md", /<meta name="robots" content="noindex, nofollow" \/>/.test(citaj("index.html")) && /test:rls/.test(citaj("docs/objava.md")) && /ZAHTEVI_BEZ_BAZE/.test(citaj("docs/objava.md")));
       const glava = citaj("index.html");
       const ogSlika = readFileSync(new URL("../public/og.png", import.meta.url));
-      provera("pregled linka: og:title i og:description iz tekst.js, og:image je puna https adresa na public/og.png dimenzija 1200×630, a slika se ne čuva u Service Worker-u", glava.includes('property="og:title" content="%NAZIV%"') && glava.includes('property="og:description" content="%OPIS%"') && glava.includes('property="og:image" content="https://citaliste.bibliotekanegotin.org.rs/og.png"') && ogSlika.readUInt32BE(16) === 1200 && ogSlika.readUInt32BE(20) === 630 && citaj("vite.config.js").includes('replaceAll("%OPIS%", tekst.aplikacija.opis)') && citaj("vite.config.js").includes('globIgnores: ["og.png", "ocr/**"]'));
+      provera("pregled linka: og:title i og:description iz tekst.js, og:image je puna https adresa na public/og.png dimenzija 1200×630, a slika se ne čuva u Service Worker-u", glava.includes('property="og:title" content="%NAZIV%"') && glava.includes('property="og:description" content="%OPIS%"') && glava.includes('property="og:image" content="https://citaliste.bibliotekanegotin.org.rs/og.png"') && ogSlika.readUInt32BE(16) === 1200 && ogSlika.readUInt32BE(20) === 630 && citaj("vite.config.js").includes('replaceAll("%OPIS%", tekst.aplikacija.opis)') && citaj("vite.config.js").includes('globIgnores: ["og.png"]'));
       // pravila korišćenja (korak 12)
       const pr = TK.pravila;
       provera("pravila: naslov, uvod, link i najmanje šest odeljaka, svaki sa naslovom i bar dve tačke (sve je tekst)", pr.naslov === "Правила коришћења" && typeof pr.uvod === "string" && typeof pr.link === "string" && Array.isArray(pr.odeljci) && pr.odeljci.length >= 6 && pr.odeljci.every((o) => typeof o.naslov === "string" && o.tacke.length >= 2 && o.tacke.every((x) => typeof x === "string" && x.length > 20)));

@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Dijalog from "../components/Dijalog.jsx";
 import KarticaUnosa from "../components/KarticaUnosa.jsx";
+import SkenerKoda from "../components/SkenerKoda.jsx";
 import UvozSaListe from "../components/UvozSaListe.jsx";
 import { GreskaApija, porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
-import { dodajPrimerke, izLinka, koricaIzLinka, nadjiDuplikate, postaviKoricu, sacuvajKnjigu } from "../lib/knjige.js";
+import { dodajPrimerke, izLinka, koricaIzLinka, nadjiDuplikate, postaviKoricu, pretraziGoogle, pretraziNasuBazu, sacuvajKnjigu } from "../lib/knjige.js";
 import { izborKorice, primeniKoricu, sacuvajPaKoricu, sacuvajSve as sacuvajSveRedom, tekstSazetka } from "../lib/korica-tok.js";
+import { podrzanSkener } from "../lib/skener.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 import { nasaFotografija } from "../lib/korica-slika.js";
 import { lokalnoNeispravan, obradiRedom, PAUZA_MS, pocetnaForma, razdvojiLinkove, sledecaZaObradu, urediUnos } from "../lib/unos-knjiga.js";
+import { izaberiPoIsbnu, karticaZaIsbn, pocetnoStanjeSkenirane, postojecaPoIsbnu } from "../lib/unos-skeniranjem.js";
 
 const T = tekst.unos;
 const dugme = "block w-full rounded-full bg-bordo px-5 py-3 text-base font-semibold text-white disabled:opacity-60 sm:w-auto";
@@ -39,6 +43,18 @@ export default function BibliotekarUnos() {
   const stopRef = useRef(false);
   const limitRef = useRef(null);
   const stavkeRef = useRef(stavke);
+  // skeniranje bar-koda: dugme se pojavljuje tek kad se utvrdi da uređaj to ume (isto kao na pretrazi)
+  const [skenerMoze, setSkenerMoze] = useState(false);
+  const [skeniram, setSkeniram] = useState(false);
+  useEffect(() => {
+    let otkazano = false;
+    podrzanSkener().then((da) => {
+      if (!otkazano) setSkenerMoze(da);
+    });
+    return () => {
+      otkazano = true;
+    };
+  }, []);
   useEffect(() => {
     stavkeRef.current = stavke;
   }, [stavke]);
@@ -70,7 +86,7 @@ export default function BibliotekarUnos() {
     limitRef.current = null;
     const prefiks = Date.now();
     const pocetne = linkovi.map((link, i) => ({ id: `${prefiks}-${i}`, link, status: "ceka", potvrdjeno: false }));
-    setStavke(pocetne);
+    setStavke((s) => [...pocetne, ...s.filter((x) => !x.link && !x.sacuvano)]); // skenirane kartice koje čekaju čuvanje ostaju
     setObavest(ponovljenih ? { poruka: T.ponovljene.replace("{n}", String(ponovljenih)) } : null);
     setRadi(true);
 
@@ -97,6 +113,40 @@ export default function BibliotekarUnos() {
       setObavest({ poruka: T.ogranicenje.replace("{minuta}", String(minuta)), greska: true });
     } else if (prekinuto === "korisnik") {
       setObavest({ poruka: T.prekinuto });
+    }
+  }
+
+  // ───────── skeniranje bar-koda ─────────
+  // Pročitan ISBN: kartica na vrh spiska. Prvo se gleda naša baza (bez ograničenja zahteva): ako knjiga već postoji, kartica nudi
+  // dodavanje primerka, čime ona ulazi u fond. Ako ne postoji, podaci se traže u Google Books-u (samo pomoć uživo; čuva se samo ono
+  // što bibliotekar potvrdi, nikad opis ni korica), a kartica počinje kao „Imamo", 1 primerak. Čuvanje je isto kao za sve kartice.
+  async function naSkeniranoIsbn(isbn) {
+    setSkeniram(false);
+    const vec = karticaZaIsbn(stavkeRef.current, isbn);
+    if (vec) {
+      setObavest({ poruka: T.skener.vecNaSpisku });
+      document.querySelector(`[data-kartica="${vec.id}"]`)?.scrollIntoView({ block: "start" });
+      return;
+    }
+    setObavest(null);
+    const id = `${Date.now()}-sken`;
+    setStavke((s) => [{ id, link: null, isbn, status: "trazi", potvrdjeno: false }, ...s]);
+    try {
+      const postojeca = postojecaPoIsbnu(await pretraziNasuBazu(isbn), isbn);
+      let rezultat = null;
+      if (!postojeca) {
+        try {
+          rezultat = izaberiPoIsbnu(await pretraziGoogle(isbn), isbn);
+        } catch (err) {
+          console.error("Google Books po ISBN-u:", err?.kod ?? err);
+          setObavest({ poruka: err?.kod === "previse_zahteva" ? porukaGreske(err) : T.skener.googleNije, greska: true });
+        }
+      }
+      const { status, rezultat: r, duplikati, podaci } = pocetnoStanjeSkenirane({ isbn, postojeca, rezultat });
+      izmeni(id, { status, rezultat: r, duplikati, forma: pocetnaForma(podaci) });
+    } catch (err) {
+      console.error("skeniranje, provera baze:", err);
+      izmeni(id, { status: "nije_uspelo", poruka: porukaGreske(err) });
     }
   }
 
@@ -252,6 +302,21 @@ export default function BibliotekarUnos() {
     <>
       <h1 className={`${stil.naslov} pt-2`}>{T.naslov}</h1>
       <p className={stil.uvod}>{T.uvod}</p>
+
+      {skenerMoze && (
+        <section className="mt-4">
+          <h2 className={stil.odeljak}>{T.skener.naslov}</h2>
+          <p className="mt-2 text-base text-mastilo-2">{T.skener.uvod}</p>
+          <button type="button" onClick={() => setSkeniram(true)} disabled={cuvaSve} className={`${stil.veliko} mt-3`}>
+            {T.skener.dugme}
+          </button>
+        </section>
+      )}
+      {skeniram && (
+        <Dijalog naslov={T.skener.naslov} onZatvori={() => setSkeniram(false)}>
+          <SkenerKoda onIsbn={naSkeniranoIsbn} onZatvori={() => setSkeniram(false)} />
+        </Dijalog>
+      )}
 
       <UvozSaListe zauzet={radi || cuvaSve} onIzabrano={izabranoSaListe} />
 

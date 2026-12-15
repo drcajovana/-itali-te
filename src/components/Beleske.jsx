@@ -1,22 +1,17 @@
 import { useEffect, useState } from "react";
-import Dijalog from "./Dijalog.jsx";
-import SkenerTeksta from "./SkenerTeksta.jsx";
 import Sklopivo from "./Sklopivo.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { formaBeleske, greskaBeleske, NAJDUZA_BELESKA, poredjaneBeleske, uredjenaBeleska, VRSTE } from "../lib/beleske-logika.js";
 import { dodajBelesku, izmeniBelesku, obrisiBelesku, ucitajBeleske } from "../lib/beleske.js";
-import { ubaciProcitano } from "../lib/ocr-logika.js";
-import { podrzanOcr } from "../lib/ocr.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
 const T = tekst.beleske;
 
-const IKONA_FOTOAPARAT = <path d="M4 8h3l1.5-2h7L17 8h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />;
 const IKONA_OLOVKA = <path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4" />;
 
 // Obrazac za novu ili postojeću belešku: vrsta (beleška / citat), tekst i strana (neobavezna).
-function Obrazac({ forma, setForma, zauzet, greska, onSacuvaj, onOdustani, onSkeniraj, idPrefiks }) {
+function Obrazac({ forma, setForma, zauzet, greska, onSacuvaj, onOdustani, idPrefiks }) {
   return (
     <form onSubmit={onSacuvaj} className="space-y-4" noValidate>
       <fieldset>
@@ -42,14 +37,6 @@ function Obrazac({ forma, setForma, zauzet, greska, onSacuvaj, onOdustani, onSke
           onChange={(e) => setForma((f) => ({ ...f, tekst: e.target.value }))}
           className={`${stil.polje} mt-1.5 min-h-24`}
         />
-        {onSkeniraj && (
-          <button type="button" disabled={zauzet} onClick={onSkeniraj} className={`${stil.malo} mt-2 disabled:opacity-60`}>
-            <svg viewBox="0 0 24 24" className="size-4 flex-none fill-none stroke-current stroke-2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {IKONA_FOTOAPARAT}
-            </svg>
-            {T.skener.dugme}
-          </button>
-        )}
       </div>
 
       <div>
@@ -101,8 +88,6 @@ export default function Beleske({ knjigaId }) {
   const [zauzet, setZauzet] = useState(false);
   const [greska, setGreska] = useState(null); // { gde: "nova" | id, tekst }
   const [poruka, setPoruka] = useState(null);
-  const [skeniranje, setSkeniranje] = useState(null); // null | "nova" | id beleške koja se menja
-  const moze = podrzanOcr();
 
   useEffect(() => {
     let otkazano = false;
@@ -177,16 +162,6 @@ export default function Beleske({ knjigaId }) {
     setZauzet(false);
   }
 
-  // pročitani tekst ide na kraj teksta u obrascu iz kog je skeniranje pokrenuto
-  function ubaciSkenirano(procitano) {
-    const postavi = skeniranje === "nova" ? setNova : setIzmena;
-    const trenutni = skeniranje === "nova" ? nova : izmena;
-    const r = ubaciProcitano(trenutni.tekst, procitano, NAJDUZA_BELESKA);
-    postavi((f) => ({ ...f, tekst: r.tekst }));
-    setSkeniranje(null);
-    setPoruka(r.skraceno ? T.skener.skraceno : null);
-  }
-
   const lista = poredjaneBeleske(stanje.lista);
 
   return (
@@ -212,7 +187,6 @@ export default function Beleske({ knjigaId }) {
               zauzet={zauzet}
               greska={greska?.gde === "nova" ? greska.tekst : null}
               onSacuvaj={dodaj}
-              onSkeniraj={moze ? () => setSkeniranje("nova") : null}
               idPrefiks="beleska-nova"
             />
           </Sklopivo>
@@ -234,7 +208,6 @@ export default function Beleske({ knjigaId }) {
                         setUredjujeId(null);
                         setGreska(null);
                       }}
-                      onSkeniraj={moze ? () => setSkeniranje(b.id) : null}
                       idPrefiks={`beleska-${b.id}`}
                     />
                   </li>
@@ -291,12 +264,6 @@ export default function Beleske({ knjigaId }) {
             </ul>
           )}
         </>
-      )}
-
-      {skeniranje && (
-        <Dijalog naslov={T.skener.naslov} onZatvori={() => setSkeniranje(null)}>
-          <SkenerTeksta onTekst={ubaciSkenirano} onZatvori={() => setSkeniranje(null)} />
-        </Dijalog>
       )}
 
       {poruka && (

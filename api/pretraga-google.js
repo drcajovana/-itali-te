@@ -3,7 +3,7 @@
 // Odgovor: { rezultati: [{ naslov, autori, izdavac, godina, isbn, opis, korica, izvor: 'google_books', url }] }
 import { ApiGreska } from "./_lib/greska.js";
 import { pretraziGoogle } from "./_lib/google-books.js";
-import { obradi } from "./_lib/zajednicko.js";
+import { granicaGoogle, obradi } from "./_lib/zajednicko.js";
 
 const tekst = (v) => {
   if (v === undefined || v === null) return "";
@@ -13,6 +13,7 @@ const tekst = (v) => {
 
 export default function handler(req, res) {
   return obradi(req, res, {
+    ogranicenje: granicaGoogle,
     proveri(telo) {
       const p = { naslov: tekst(telo.naslov), autor: tekst(telo.autor), isbn: tekst(telo.isbn), q: tekst(telo.q) };
       if (!Object.values(p).some((v) => v.trim())) {

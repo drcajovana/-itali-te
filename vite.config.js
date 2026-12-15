@@ -3,13 +3,11 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { tekst } from "./src/lib/tekst.js";
-import { ocrDatoteke } from "./scripts/vite-ocr-plugin.mjs";
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    ocrDatoteke(), // datoteke za čitanje teksta sa slike, na našem sajtu (/ocr/); vidi scripts/vite-ocr-plugin.mjs
     {
       // Naslov stranice i opis za pregled linka dolaze iz src/lib/tekst.js, ne iz index.html.
       name: "tekst-u-html",
@@ -45,8 +43,7 @@ export default defineConfig({
         // koji traže podatke tada pokazuju poruku o vezi (TrakeLjuske i greške ekrana). Nikakvog runtimeCaching-a
         // nema: Supabase i /api pozivi uvek idu na mrežu, a POST ne hvata nijedna ruta.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"],
-        // og.png: slika za pregled linka (čitaju je samo druge aplikacije); ocr/**: teške datoteke za čitanje teksta sa slike, preuzimaju se tek na zahtev
-        globIgnores: ["og.png", "ocr/**"],
+        globIgnores: ["og.png"], // slika za pregled linka: čitaju je samo druge aplikacije
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [],

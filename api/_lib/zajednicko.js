@@ -19,6 +19,7 @@ export const PROZOR_SEKUNDI = 3600;
 // ima svoje brojanje, pa veći limit za bibliotekare ne dira Google ni čitaoce.
 export const KANTA_OPSTA = "api"; // čitaoci (obe funkcije zajedno) i Google pretraga
 export const KANTA_BIBLIOTEKAR = "iz-linka:bibliotekar";
+export const KANTA_GOOGLE_BIBLIOTEKAR = "google:bibliotekar"; // Google pretraga osoblja (skeniranje bar-koda pri unosu knjiga u fond)
 export const KANTA_KORICA = "korica-iz-linka:bibliotekar"; // preuzimanje slike korice (samo osoblje)
 export const NAJVISE_KORICA = 100;
 
@@ -30,6 +31,14 @@ export const jeBibliotekarskaUloga = (uloga) => ULOGE_SA_VECIM_LIMITOM.includes(
 export function granicaIzLinka(uloga) {
   return jeBibliotekarskaUloga(uloga)
     ? { kanta: KANTA_BIBLIOTEKAR, najvise: NAJVISE_ZAHTEVA_BIBLIOTEKAR }
+    : { kanta: KANTA_OPSTA, najvise: NAJVISE_ZAHTEVA };
+}
+
+// Granica za Google pretragu: čitaoci ostaju na opštoj kanti (30 na sat), a bibliotekar i administrator imaju svoju (200 na sat),
+// jer pri unosu knjiga u fond skeniranjem bar-koda svaka nova knjiga traži jedan upit. Jedna knjiga po skeniranju, nikad masovno.
+export function granicaGoogle(uloga) {
+  return jeBibliotekarskaUloga(uloga)
+    ? { kanta: KANTA_GOOGLE_BIBLIOTEKAR, najvise: NAJVISE_ZAHTEVA_BIBLIOTEKAR }
     : { kanta: KANTA_OPSTA, najvise: NAJVISE_ZAHTEVA };
 }
 

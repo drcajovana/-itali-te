@@ -286,6 +286,17 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   Prihvata se samo ISBN (978/979, ispravna kontrolna cifra, ne 9790): `isbnIzKoda` u `src/lib/skener-logika.js`. Kamera se gasi pri zatvaranju dijaloga.
 - `vercel.json`: `Permissions-Policy` dozvoljava `camera=(self)`, mikrofon i lokacija ostaju zabranjeni. Prava kamera je probana samo lažnim detektorom, ne na telefonu.
 
+## Dodavanje u fond skeniranjem (/bibliotekar/unos)
+
+- Bibliotekar na `/bibliotekar/unos` (dugme „Скенирај бар-код књиге”, samo gde `podrzanSkener()`; ista kamera i `SkenerKoda` kao na pretrazi) skenira ISBN, pa na vrhu spiska nastaje kartica
+  (`src/lib/unos-skeniranjem.js`, ekran `BibliotekarUnos.jsx`). Prvo se gleda naša baza po ISBN-u (bez ograničenja zahteva): ako knjiga postoji, kartica je „Већ у бази” i nudi samo
+  dodavanje primerka (`dodajPrimerke` je stavlja u fond, `u_fondu = true`). Ako ne postoji, traži se u Google Books-u (`pretraziGoogle`, samo zapis sa baš tim ISBN-om), a kartica
+  počinje kao „Имамо” sa 1 primerkom; `Sačuvaj` upisuje knjigu u fond (`u_fondu`, `izvor = fond`, odluka „imamo”) isto kao za sve kartice. Bez podataka kartica ima samo ISBN.
+- Pravilo „Google Books nije izvor podataka" važi: do kartice stižu samo naslov, autor, izdavač, godina i ISBN (`izaberiPoIsbnu`), nikad opis, korica ni adresa; čuva se tek kad bibliotekar
+  potvrdi (`Sačuvaj`). Zato nema automatskog upisa bez dodira: skeniranje + jedan dodir. Korica se slika posle čuvanja, kao i inače.
+- Google pretraga osoblja ima svoju kantu `google:bibliotekar`, 200 na sat (`granicaGoogle` u `api/_lib/zajednicko.js`); čitaoci ostaju na opštoj kanti (30 na sat). Ista knjiga se ne dodaje
+  dvaput na spisak. Prava kamera i pravi bar-kod su probani samo lažnim detektorom, ne na telefonu.
+
 ## Privatne beleške i citati (migracija 0036, stranica knjige)
 
 - Na `/knjiga/:id`, ispod police: „Моје белешке” (`Beleske.jsx`; logika `src/lib/beleske-logika.js`, upiti `src/lib/beleske.js`; tekst u `tekst.beleske`). Više redova po članu i knjizi,
@@ -293,15 +304,8 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - **Vidi i menja ih samo član** (politika `beleske_svoje`; nema politike za bibliotekara ni za povezane, nema pogleda koji ih prikazuje). Ne dodavati ih u bibliotekarske ekrane,
   izveštaje ni izvoze. Tekst pravila (odobrila vlasnica): „Белешке и цитате које уписујете уз књигу види само ви. Библиотекари их не виде у апликацији.” Ne menjati bez nje.
 - Tekst beleške ne ide nigde osim u našu bazu (nikakvi spoljni servisi, ni AI). Briše se sa članom i sa knjigom.
-- „Скенирај текст” (obrazac nove i izmenjene beleške): fotografija stranice → tekst, **samo na uređaju** (Tesseract.js, WebAssembly). Slika se ne šalje ni čuva. Dugme se prikazuje samo
-  gde `podrzanOcr()` (`src/lib/ocr.js`) kaže da uređaj ume. Ekran je `SkenerTeksta.jsx` u `Dijalog`-u: pismo (ćirilica `srp` / latinica `srp_latn`), „Сликај страницу” (capture) ili
-  „Изабери слику”, pa pročitan tekst u polju za proveru; `ubaciProcitano` ga dodaje iza teksta beleške (granica 2000). Uređivanje izlaza (spajanje redova, crtice) je u `src/lib/ocr-logika.js`.
-  Čitanje ide u dva prolaza (`ocr.js`): osnovna slika (1800 px, sivo), a ako je pouzdanost ispod 85 i pojačana (2200 px, zamućenje + crno-belo po lokalnom svetlu, `pojacajSive`), pa se uzima bolje.
-  `ocistiCitanje` izbacuje šum (| _ ~), redove sa pouzdanošću ispod 50 i menja nesigurne reči znakom „…"; pouzdanost se množi udelom sačuvanih reči, a ispod 75 ekran upozorava da je slika loša.
-  Granice (85/75/50) su dobijene probom na generisanim fotografijama (nagib, senka, zamućenje, šum): iznad 85 tekst je skoro uvek tačan, ispod 60 je smeće. Prave fotografije sa telefona su i dalje nepoznanica.
-- Program, jezgro i jezički podaci su na našem sajtu, ne na CDN-u: `scripts/vite-ocr-plugin.mjs` ih iz `node_modules` stavlja u `/ocr/` (oko 3.3 MB podataka + 3.9 MB jezgra, preuzima
-  se tek pri prvom skeniranju). Service Worker ih ne kešira (`globIgnores: ocr/**`). Paketi: `tesseract.js`, `@tesseract.js-data/srp`, `@tesseract.js-data/srp_latn` (odobrila vlasnica).
-  Ne vraćati podrazumevane CDN adrese (`workerPath`, `corePath`, `langPath` se uvek zadaju). Proba: lažna kamera i generisana slika štampanog teksta; prava fotografija sa telefona nije probana.
+- Beleška se unosi samo kucanjem. Skeniranje teksta kamerom (OCR na uređaju, Tesseract.js) je probano i uklonjeno: na pravim fotografijama stranica čitalo je
+  suviše loše (pogrešna slova, smeće sa ivica), a rešenje bez spoljnih servisa nije bilo moguće. Ne vraćati bez nove odluke vlasnice.
 
 ## Nabavka (/bibliotekar/nabavka)
 

@@ -16,6 +16,7 @@ const OZNAKA_STATUSA = {
   trazi: "border border-linija",
   prepoznato: "bg-linija",
   delimicno: "border border-linija",
+  postoji: "bg-linija",
   nije_uspelo: "border border-bordo text-bordo",
   preskoceno: "border border-linija text-mastilo-2",
   sacuvano: "bg-bordo text-white",
@@ -93,17 +94,22 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
     } catch {
       return link;
     }
-  })();
+  })(); // skenirana kartica nema adresu (link je null)
   const imaFormu = Boolean(forma) && !sacuvano;
+  const samoPrimerak = status === "postoji" && Boolean(duplikati); // skenirana knjiga koja već postoji: menja se samo broj primeraka
   const unesi = (ime) => (e) => onPromeni(ime, e.target.value);
 
   return (
     <li data-kartica={stavka.id} tabIndex={-1} className="rounded-srednji border border-linija bg-povrsina p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded px-2 py-0.5 text-base font-semibold ${OZNAKA_STATUSA[prikazaniStatus]}`}>{T.status[prikazaniStatus]}</span>
-        <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center break-all text-base text-bordo underline">
-          {host}
-        </a>
+        {link ? (
+          <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center break-all text-base text-bordo underline">
+            {host}
+          </a>
+        ) : (
+          <span className="inline-flex min-h-11 min-w-0 items-center break-all text-base text-mastilo-2">{T.skener.skenirano.replace("{isbn}", stavka.isbn ?? forma?.isbn ?? "")}</span>
+        )}
       </div>
 
       {status === "nije_uspelo" && (
@@ -181,11 +187,11 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
             <div className="min-w-0 flex-1">
               <p className="break-words font-naslov text-[17px] font-bold leading-tight tracking-[-0.02em]">{forma.naslov}</p>
               {forma.autor && <p className="mt-0.5 break-words text-sm text-mastilo-2">{forma.autor}</p>}
-              {status === "delimicno" && <p className="mt-2 text-sm font-medium">{T.delimicnoPomoc}</p>}
+              {status === "delimicno" && <p className="mt-2 text-sm font-medium">{link ? T.delimicnoPomoc : T.delimicnoSkenirano}</p>}
             </div>
           </div>
           <div className="min-w-0 space-y-3">
-            {[
+            {!samoPrimerak && [
               ["naslov", T.kartica.naslov, 300],
               ["autor", T.kartica.autori, 200],
               ["izdavac", T.kartica.izdavac, 150],
@@ -210,13 +216,16 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
               </div>
             ))}
 
+            {!samoPrimerak && (
             <div>
               <label htmlFor={`${id}-opis`} className="text-base font-medium">
                 {T.kartica.opis}
               </label>
               <textarea id={`${id}-opis`} rows={3} maxLength={2000} value={forma.opis} onChange={unesi("opis")} className={polje} />
             </div>
+            )}
 
+            {!samoPrimerak && (
             <fieldset>
               <legend className="text-base font-medium">{T.kartica.stanje}</legend>
               <div className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
@@ -239,8 +248,9 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
                 ))}
               </div>
             </fieldset>
+            )}
 
-            {forma.stanje === "nacrt" && <p className="text-sm text-mastilo-2">{T.kartica.nacrtNapomena}</p>}
+            {!samoPrimerak && forma.stanje === "nacrt" && <p className="text-sm text-mastilo-2">{T.kartica.nacrtNapomena}</p>}
 
             {forma.stanje === "fond" && (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
@@ -259,6 +269,7 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
                     className={polje}
                   />
                 </div>
+                {!samoPrimerak && (
                 <div>
                   <label htmlFor={`${id}-signatura`} className="text-base font-medium">
                     {T.kartica.signatura}
@@ -273,6 +284,7 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
                     className={polje}
                   />
                 </div>
+                )}
               </div>
             )}
 
@@ -299,24 +311,29 @@ export default function KarticaUnosa({ stavka, onPromeni, onSacuvaj, onDodajPrim
               </p>
             )}
 
-            <label className="flex min-h-11 items-center gap-3 text-base">
-              <input
-                type="checkbox"
-                checked={potvrdjeno}
-                onChange={(e) => onPromeni("potvrdjeno", e.target.checked)}
-                className="h-6 w-6 accent-bordo"
-              />
-              {T.kartica.potvrdjeno}
-            </label>
+            {/* knjiga koja već postoji u bazi (skenirana): jedina radnja je dodavanje primerka u okviru ispod */}
+            {!(status === "postoji" && duplikati) && (
+              <>
+                <label className="flex min-h-11 items-center gap-3 text-base">
+                  <input
+                    type="checkbox"
+                    checked={potvrdjeno}
+                    onChange={(e) => onPromeni("potvrdjeno", e.target.checked)}
+                    className="h-6 w-6 accent-bordo"
+                  />
+                  {T.kartica.potvrdjeno}
+                </label>
 
-            <button
-              type="button"
-              disabled={saljem || forma.stanje === "nacrt"}
-              onClick={onSacuvaj}
-              className="w-full rounded-full bg-bordo px-5 py-3 text-base font-semibold text-white disabled:opacity-60 sm:w-auto"
-            >
-              {saljem ? T.kartica.cuvam : T.kartica.sacuvaj}
-            </button>
+                <button
+                  type="button"
+                  disabled={saljem || forma.stanje === "nacrt"}
+                  onClick={onSacuvaj}
+                  className="w-full rounded-full bg-bordo px-5 py-3 text-base font-semibold text-white disabled:opacity-60 sm:w-auto"
+                >
+                  {saljem ? T.kartica.cuvam : T.kartica.sacuvaj}
+                </button>
+              </>
+            )}
 
             {duplikati && <Duplikati stavka={stavka} onDodajPrimerke={onDodajPrimerke} onIpak={onIpak} />}
           </div>
