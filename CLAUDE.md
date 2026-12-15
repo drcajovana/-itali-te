@@ -296,6 +296,9 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - „Скенирај текст” (obrazac nove i izmenjene beleške): fotografija stranice → tekst, **samo na uređaju** (Tesseract.js, WebAssembly). Slika se ne šalje ni čuva. Dugme se prikazuje samo
   gde `podrzanOcr()` (`src/lib/ocr.js`) kaže da uređaj ume. Ekran je `SkenerTeksta.jsx` u `Dijalog`-u: pismo (ćirilica `srp` / latinica `srp_latn`), „Сликај страницу” (capture) ili
   „Изабери слику”, pa pročitan tekst u polju za proveru; `ubaciProcitano` ga dodaje iza teksta beleške (granica 2000). Uređivanje izlaza (spajanje redova, crtice) je u `src/lib/ocr-logika.js`.
+  Čitanje ide u dva prolaza (`ocr.js`): osnovna slika (1800 px, sivo), a ako je pouzdanost ispod 85 i pojačana (2200 px, zamućenje + crno-belo po lokalnom svetlu, `pojacajSive`), pa se uzima bolje.
+  `ocistiCitanje` izbacuje šum (| _ ~), redove sa pouzdanošću ispod 50 i menja nesigurne reči znakom „…"; pouzdanost se množi udelom sačuvanih reči, a ispod 75 ekran upozorava da je slika loša.
+  Granice (85/75/50) su dobijene probom na generisanim fotografijama (nagib, senka, zamućenje, šum): iznad 85 tekst je skoro uvek tačan, ispod 60 je smeće. Prave fotografije sa telefona su i dalje nepoznanica.
 - Program, jezgro i jezički podaci su na našem sajtu, ne na CDN-u: `scripts/vite-ocr-plugin.mjs` ih iz `node_modules` stavlja u `/ocr/` (oko 3.3 MB podataka + 3.9 MB jezgra, preuzima
   se tek pri prvom skeniranju). Service Worker ih ne kešira (`globIgnores: ocr/**`). Paketi: `tesseract.js`, `@tesseract.js-data/srp`, `@tesseract.js-data/srp_latn` (odobrila vlasnica).
   Ne vraćati podrazumevane CDN adrese (`workerPath`, `corePath`, `langPath` se uvek zadaju). Proba: lažna kamera i generisana slika štampanog teksta; prava fotografija sa telefona nije probana.

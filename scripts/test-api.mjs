@@ -1905,6 +1905,35 @@ faza("16d. Skeniranje teksta kamerom za beleške (ocr-logika.js, ocr.js, SkenerT
   const paket = JSON.parse(izvor("package.json"));
   provera("ocr: paketi su u package.json (tesseract.js i srpski podaci za ćirilicu i latinicu)", Boolean(paket.dependencies["tesseract.js"] && paket.dependencies["@tesseract.js-data/srp"] && paket.dependencies["@tesseract.js-data/srp_latn"]));
   const ts = TT.beleske.skener;
+  {
+    const w = (text, confidence) => ({ text, confidence });
+    const data = { text: "x", confidence: 50, blocks: [{ paragraphs: [
+      { lines: [
+        { text: "", confidence: 70, words: [w("Г", 40), w("људи", 92), w("|", 80), w(":", 20), w("а", 95)] },
+        { text: "", confidence: 75, words: [w("___", 75)] },
+        { text: "", confidence: 90, words: [w("Нико", 93), w("–", 88), w("сме", 90), w("ћћ", 10), w("рад", 90)] },
+      ] },
+      { lines: [{ text: "смеће", confidence: 20, words: [w("смеће", 20)] }] },
+    ] }] };
+    const o = O.ocistiCitanje(data);
+    provera("ocr: čišćenje čitanja: šum (| _ :) se izbacuje, nesigurna reč i usamljeno nesigurno slovo postaju „…”, red bez sigurne reči i red sa slabom pouzdanošću nestaju, crtica između reči ostaje, a pouzdanost pada srazmerno izostavljenim rečima", o.tekst === "… људи а\nНико – сме … рад" && o.pouzdanost > 55 && o.pouzdanost < 70);
+    provera("ocr: čišćenje čitanja: pasusi ostaju odvojeni praznim redom; bez redova uzima se ceo tekst i ukupna pouzdanost", O.ocistiCitanje({ blocks: [{ paragraphs: [{ lines: [{ text: "Први", confidence: 90 }] }, { lines: [{ text: "Други", confidence: 90 }] }] }] }).tekst === "Први\n\nДруги" && JSON.stringify(O.ocistiCitanje({ text: "abc", confidence: 77 })) === JSON.stringify({ tekst: "abc", pouzdanost: 77 }) && O.ocistiCitanje(null).tekst === "");
+    provera("ocr: bolje čitanje: veća pouzdanost pobeđuje, prazno čitanje nikad ne pobeđuje, bez drugog ostaje prvo", O.izaberiBolje({ tekst: "a", pouzdanost: 60 }, { tekst: "b", pouzdanost: 70 }).tekst === "b" && O.izaberiBolje({ tekst: "a", pouzdanost: 80 }, { tekst: "b", pouzdanost: 70 }).tekst === "a" && O.izaberiBolje({ tekst: "a", pouzdanost: 10 }, { tekst: " ", pouzdanost: 99 }).tekst === "a" && O.izaberiBolje({ tekst: "", pouzdanost: 0 }, { tekst: "b", pouzdanost: 5 }).tekst === "b" && O.izaberiBolje({ tekst: "a", pouzdanost: 1 }, null).tekst === "a");
+    provera("ocr: upozorenje se prikazuje ispod 75, drugi pokušaj ispod 85, a nepoznata pouzdanost se tretira kao nesigurna", O.jeNesigurno(74) && !O.jeNesigurno(75) && O.jeNesigurno(NaN) && O.jeNesigurno(undefined) && O.UPOZORI_ISPOD === 75 && O.DRUGI_POKUSAJ_ISPOD === 85);
+    // pojačavanje: tamna linija teksta na pozadini koja tamni sleva nadesno (senka); sa obe strane tekst postaje crn, pozadina bela
+    const sir = 120, vis = 60;
+    const sivi = new Uint8Array(sir * vis);
+    for (let y = 0; y < vis; y++) for (let x = 0; x < sir; x++) {
+      const pozadina = Math.round(230 - (x / sir) * 120); // 230 → 110
+      sivi[y * sir + x] = y >= 26 && y <= 33 && x % 12 < 8 && x > 5 && x < sir - 5 ? pozadina - 70 : pozadina;
+    }
+    const crnobelo = O.pojacajSive(sivi, sir, vis);
+    const na = (x, y) => crnobelo[y * sir + x];
+    provera("ocr: pojačana slika je crno-bela (samo 0 i 255), a tekst je crn i na svetlom i na zasenčenom kraju, pozadina bela", crnobelo.length === sir * vis && crnobelo.every((v) => v === 0 || v === 255) && na(15, 29) === 0 && na(111, 29) === 0 && na(15, 10) === 255 && na(111, 10) === 255 && na(sir - 8, 50) === 255);
+    const oc = bezKom(izvor("src/lib/ocr.js"));
+    provera("ocr: čitanje ide u dva prolaza (osnovna slika, pa pojačana ako je čitač nesiguran), redovi se traže od čitača, a čišćenje se primenjuje na oba", /ocistiCitanje\(data\)/.test(oc) && /recognize\(platno, \{\}, \{ text: true, blocks: true \}\)/.test(oc) && /DRUGI_POKUSAJ_ISPOD/.test(oc) && /izaberiBolje\(rezultat, await procitaj\(slika\.pojacano\(\)\)\)/.test(oc) && /pojacajSive\(/.test(oc));
+    provera("ocr: ekran upozorava na nesigurno čitanje i javlja drugi pokušaj; tekstovi postoje (ćirilica)", /jeNesigurno\(pouzdanost\)/.test(izvor("src/components/SkenerTeksta.jsx")) && /\{nesigurno && \(/.test(izvor("src/components/SkenerTeksta.jsx")) && /[А-Яа-я]/.test(ts.nesigurno) && /[А-Яа-я]/.test(ts.drugi) && /светл/.test(ts.uputstvo));
+  }
   provera("ocr: tekstovi skeniranja postoje (ćirilica), uz poruku za svaku grešku", ["dugme", "naslov", "uputstvo", "pismo", "slikaj", "izaberi", "priprema", "prviPut", "cita", "napredak", "rezultat", "rezultatPomoc", "ubaci", "ponovo", "otkazi", "skraceno"].every((x) => /[А-Яа-я]/.test(ts[x])) && ["prazno", "slika", "opsta"].every((x) => /[А-Яа-я]/.test(ts.greske[x])) && /[А-Яа-я]/.test(ts.pisma.cirilica) && /[А-Яа-я]/.test(ts.pisma.latinica));
 }
 

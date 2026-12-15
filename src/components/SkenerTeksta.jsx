@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import TrakaNapretka from "./TrakaNapretka.jsx";
-import { greskaCitanja, PISMA, urediProcitanTekst } from "../lib/ocr-logika.js";
+import { greskaCitanja, jeNesigurno, PISMA, urediProcitanTekst } from "../lib/ocr-logika.js";
 import { pokreniCitanje } from "../lib/ocr.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
@@ -15,6 +15,7 @@ export default function SkenerTeksta({ onTekst, onZatvori }) {
   const [napredak, setNapredak] = useState({ faza: "priprema", udeo: 0 });
   const [rezultat, setRezultat] = useState("");
   const [greska, setGreska] = useState(null); // ključ iz T.greske
+  const [nesigurno, setNesigurno] = useState(false); // čitač je i posle drugog pokušaja bio nesiguran
   const posao = useRef(null);
 
   // pri zatvaranju dijaloga u toku čitanja: radnik se gasi
@@ -35,7 +36,8 @@ export default function SkenerTeksta({ onTekst, onZatvori }) {
     const p = pokreniCitanje(datoteka, pismo, (f, udeo) => setNapredak({ faza: f, udeo: udeo ?? 0 }));
     posao.current = p;
     try {
-      const procitano = urediProcitanTekst(await p.gotovo);
+      const { tekst: sirovo, pouzdanost } = await p.gotovo;
+      const procitano = urediProcitanTekst(sirovo);
       if (posao.current !== p) return;
       if (!procitano) {
         setGreska("prazno");
@@ -43,6 +45,7 @@ export default function SkenerTeksta({ onTekst, onZatvori }) {
         return;
       }
       setRezultat(procitano);
+      setNesigurno(jeNesigurno(pouzdanost));
       setFaza("gotovo");
     } catch (err) {
       if (err?.name === "AbortError" || posao.current !== p) return;
@@ -99,7 +102,7 @@ export default function SkenerTeksta({ onTekst, onZatvori }) {
   const radi = (
     <div className="mt-4 space-y-3">
       <p role="status" className="text-base font-medium">
-        {napredak.faza === "citanje" ? T.cita : T.priprema}
+        {napredak.faza === "drugi" ? T.drugi : napredak.faza === "citanje" ? T.cita : T.priprema}
       </p>
       <TrakaNapretka procenat={Math.round(napredak.udeo * 100)} oznaka={T.napredak} />
       {napredak.faza === "priprema" && <p className="text-sm text-mastilo-2">{T.prviPut}</p>}
@@ -116,6 +119,11 @@ export default function SkenerTeksta({ onTekst, onZatvori }) {
           {T.rezultat}
         </label>
         <p className="mt-1 text-sm text-mastilo-2">{T.rezultatPomoc}</p>
+        {nesigurno && (
+          <p role="alert" className="mt-2 rounded-srednji border border-bordo bg-bordo-svetla p-3 text-sm font-medium text-bordo">
+            {T.nesigurno}
+          </p>
+        )}
         <textarea id="procitan-tekst" rows={9} value={rezultat} onChange={(e) => setRezultat(e.target.value)} className={`${stil.polje} mt-2 min-h-40`} />
       </div>
       <div className="flex flex-wrap gap-2">
