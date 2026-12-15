@@ -127,7 +127,6 @@ export default function Citaoci() {
   return (
     <>
       <h1 className={`${stil.naslov} pt-2`}>{T.naslov}</h1>
-      <p className={stil.uvod}>{T.uvod}</p>
 
       {poruka && (
         <p role={poruka.greska ? "alert" : "status"} className={`mt-4 text-sm font-medium ${poruka.greska ? "text-bordo" : ""}`}>
