@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import Dijalog from "../components/Dijalog.jsx";
 import RezultatKnjige from "../components/RezultatKnjige.jsx";
+import SkenerKoda from "../components/SkenerKoda.jsx";
 import Sklopivo from "../components/Sklopivo.jsx";
 import { porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
 import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, stranaPretrage } from "../lib/knjige.js";
 import { priseti, zapamti } from "../lib/pretraga-pamcenje.js";
+import { podrzanSkener } from "../lib/skener.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -63,6 +66,19 @@ export default function Pretraga() {
   const [ranije] = useState(() => priseti(kljuc, clan.id));
   const skrol = useRef(ranije?.skrol ?? 0);
 
+  // skeniranje bar-koda: dugme se pojavljuje tek kad se utvrdi da uređaj to ume
+  const [skenerMoze, setSkenerMoze] = useState(false);
+  const [skeniram, setSkeniram] = useState(false);
+  useEffect(() => {
+    let otkazano = false;
+    podrzanSkener().then((da) => {
+      if (!otkazano) setSkenerMoze(da);
+    });
+    return () => {
+      otkazano = true;
+    };
+  }, []);
+
   // 1. naša baza
   // ?upit=... (npr. „Otvori" sa ekrana za unos bibliotekara) odmah pokreće pretragu
   const [parametri] = useSearchParams();
@@ -100,6 +116,13 @@ export default function Pretraga() {
       setGreskaNase(porukaGreske(err));
     }
     setTrazi(false);
+  }
+
+  // pročitan ISBN ide u polje i pretraga kreće odmah, kao da je upisan rukom
+  function naSkeniranoIsbn(isbn) {
+    setSkeniram(false);
+    setUpit(isbn);
+    if (!trazi) izvrsiPretragu(isbn);
   }
 
   function pretrazi(e) {
@@ -225,7 +248,17 @@ export default function Pretraga() {
         <button type="submit" disabled={trazi} className={dugme}>
           {trazi ? T.trazi : T.dugme}
         </button>
+        {skenerMoze && (
+          <button type="button" onClick={() => setSkeniram(true)} className={stil.okvirno}>
+            {T.skener.dugme}
+          </button>
+        )}
       </form>
+      {skeniram && (
+        <Dijalog naslov={T.skener.naslov} onZatvori={() => setSkeniram(false)}>
+          <SkenerKoda onIsbn={naSkeniranoIsbn} onZatvori={() => setSkeniram(false)} />
+        </Dijalog>
+      )}
       <Greska poruka={greskaNase} />
 
       {nase && (

@@ -1855,6 +1855,27 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
   }
 }
 
+faza("16a. Skeniranje bar-koda (skener-logika.js, skener.js, SkenerKoda.jsx, Pretraga, tekst, vercel.json)");
+{
+  const S = await import("../src/lib/skener-logika.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const bezKom = (t) => t.replace(/\/\/.*$/gm, "");
+
+  provera("skener: ispravan ISBN-13 (978 i 979) se prihvata", S.isbnIzKoda("9788652126033") === "9788652126033" && S.isbnIzKoda(" 9788652126033 ") === "9788652126033" && S.isbnIzKoda("9791032305690") === "9791032305690");
+  provera("skener: pogrešna kontrolna cifra, kratak ili dug broj, slova i prazno se odbacuju", ["9788652126034", "978865212603", "97886521260331", "97886521260X3", "", null, undefined, 9788652126033.5].every((x) => S.isbnIzKoda(x) === null));
+  provera("skener: bar-kod koji nije od knjige (hrana 5-prefiks, ISMN 9790 za note) se odbacuje", S.isbnIzKoda("5449000000996") === null && S.isbnIzKoda("9790001234567") === null && S.isbnIzKoda("4006381333931") === null);
+  provera("skener: greške kamere: odbijeno / nema kamere / opšta", S.greskaKamere({ name: "NotAllowedError" }) === "odbijeno" && S.greskaKamere({ name: "SecurityError" }) === "odbijeno" && S.greskaKamere({ name: "NotFoundError" }) === "nemaKamere" && S.greskaKamere({ name: "NotReadableError" }) === "opsta" && S.greskaKamere(null) === "opsta" && S.greskaKamere(new Error("x")) === "opsta");
+
+  const k = bezKom(izvor("src/components/SkenerKoda.jsx"));
+  provera("skener: kamera se gasi pri zatvaranju (stop svake staze), bez zvuka, zadnja kamera; sliku ništa ne snima ni šalje", /getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\)/.test(k) && /audio: false/.test(bezKom(izvor("src/lib/skener.js"))) && /facingMode: \{ ideal: "environment" \}/.test(izvor("src/lib/skener.js")) && !/fetch\(|XMLHttpRequest|toBlob|toDataURL|MediaRecorder|supabase/.test(k + bezKom(izvor("src/lib/skener.js"))));
+  provera("skener: čita se samo EAN-13, a podrška se proverava (HTTPS, BarcodeDetector, getUserMedia) pa se dugme ne nudi gde je nema", /formats: \["ean_13"\]/.test(izvor("src/lib/skener.js")) && /isSecureContext/.test(izvor("src/lib/skener.js")) && /getSupportedFormats/.test(izvor("src/lib/skener.js")) && /\{skenerMoze && \(/.test(izvor("src/pages/Pretraga.jsx")));
+  provera("skener: pročitan ISBN ide u polje i pokreće običnu pretragu; ručni unos ostaje", /function naSkeniranoIsbn\(isbn\) \{\s*setSkeniram\(false\);\s*setUpit\(isbn\);\s*if \(!trazi\) izvrsiPretragu\(isbn\);/.test(izvor("src/pages/Pretraga.jsx")) && /id="upit"/.test(izvor("src/pages/Pretraga.jsx")));
+  const ts = TT.pretraga.skener;
+  provera("skener: tekstovi postoje (ćirilica) i imaju poruku za svaku grešku kamere", ["dugme", "naslov", "uputstvo", "slika", "pokrece", "trazim", "nijeKnjiga", "otkazi"].every((x) => /[А-Яа-я]/.test(ts[x])) && ["odbijeno", "nemaKamere", "opsta"].every((x) => /[А-Яа-я]/.test(ts.greske[x])));
+  provera("skener: vercel.json dozvoljava kameru samo ovoj stranici (camera=(self)), mikrofon i lokacija ostaju zabranjeni", /"camera=\(self\), microphone=\(\), geolocation=\(\)"/.test(izvor("vercel.json")));
+}
+
 faza("16b. Čitalačka godina i značke (godina-logika.js, godina.js, profil, tekst, migracija 0035)");
 {
   const G = await import("../src/lib/godina-logika.js");

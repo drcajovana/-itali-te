@@ -278,6 +278,14 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   upisanim `ukupno_strana`, pa je pločica „Страна, најмање” dok ijednoj nedostaje. Cilj se postavlja samo za tekuću godinu; ranije godine se samo gledaju.
 - Cilj i značke nisu pomenuti u tekstu pravila (`tekst.pravila`); to ostaje odluka vlasnice.
 
+## Skeniranje bar-koda (Pretraga)
+
+- Na `/pretraga` dugme „Скенирај бар-код” otvara `Dijalog` sa `SkenerKoda.jsx`. Koristi ugrađeni `BarcodeDetector` pregledača (bez nove biblioteke), samo EAN-13;
+  dugme se ne prikazuje gde `podrzanSkener()` (`src/lib/skener.js`) vrati false (nema HTTPS-a, detektora ili kamere; često iPhone/Safari i računari). Ručni unos ISBN-a ostaje.
+- Slika sa kamere se nigde ne šalje i ne čuva; čita se samo broj. Pročitan ISBN ide u polje i pokreće običnu pretragu (naša baza, pa Google Books).
+  Prihvata se samo ISBN (978/979, ispravna kontrolna cifra, ne 9790): `isbnIzKoda` u `src/lib/skener-logika.js`. Kamera se gasi pri zatvaranju dijaloga.
+- `vercel.json`: `Permissions-Policy` dozvoljava `camera=(self)`, mikrofon i lokacija ostaju zabranjeni. Prava kamera je probana samo lažnim detektorom, ne na telefonu.
+
 ## Nabavka (/bibliotekar/nabavka)
 
 - **Izveštaj je samo agregat.** Čita se isključivo pogled `izvestaj_za_nabavku` (nad `privatno.izvestaj_nabavke()`,
