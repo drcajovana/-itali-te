@@ -1960,6 +1960,10 @@ faza("16e. Dopuna knjige sa linka na ekranu Nabavka (dopuna-knjige.js, DopunaKnj
   const d = TT.nabavka.dopuna;
   provera("tekstovi dopune postoje (ćirilica) i svaka greška ima poruku", ["dugme", "naslov", "uvod", "link", "procitaj", "citam", "procitano", "drugaKnjiga", "nista", "izdavac", "godina", "korica", "odluka", "sacuvaj", "cuvam", "sacuvano"].every((k) => /[А-Яа-я]/.test(d[k])) && ["izdavac_predugo", "godina_neispravno", "opsta", "nema_dozvole", "ucitavanje"].every((k) => /[А-Яа-я]/.test(d.greske[k])));
 
+  const sk = izvor("src/pages/BibliotekarKnjige.jsx");
+  provera("Све књиге: dijalog knjige ima „Допуни са линка” (isti panel kao na Набавци), a pročitano se upisuje tek na „Сачувај” u panelu", /rezim === "dopuna"/.test(sk) && /<DopunaKnjige/.test(sk) && /setRezim\("dopuna"\)/.test(sk) && /TD\.dugme/.test(sk) && !/dopuniKnjigu/.test(sk));
+  provera("Све књиге: posle dopune se red u listi i dijalogu menja (izdavač, godina, korica, odluka) bez ponovnog učitavanja cele strane", /izdavac: n\.izdavac, godina: n\.godina, korice_url: n\.korice_url/.test(sk) && /naIzmenjeno\(k\.id, nova\)/.test(sk));
+
   // uklonjene rečenice
   provera("Biblioteka: nema rečenice „Алати за библиотекаре и администраторе.” (ni teksta, ni prikaza)", !("uvod" in TT.osoblje) && !izvor("src/pages/BibliotekarPocetna.jsx").includes("T.uvod"));
   provera("Profil: nema rečenice „Слику виде само читаоци…” (ni teksta, ni prikaza)", !("koVidi" in TT.slikaProfila) && !izvor("src/components/SlikaProfila.jsx").includes("koVidi"));

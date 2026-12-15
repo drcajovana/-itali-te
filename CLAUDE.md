@@ -326,6 +326,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   **Pravila:** sa stranice se NE uzimaju naslov, autor, ISBN ni opis (naslov i autor služe samo za proveru „da li je prava knjiga"); ništa se ne upisuje dok se ne
   pritisne „Сачувај"; upis je JEDNA izmena reda (izdavač, godina, i odluka ako je izabrana) običnim klijentom (RLS `knjige_update_bibliotekar`), bez novog API-ja
   i bez migracije. Pogled za nabavku ne nosi godinu ni stanje korice, pa panel pri otvaranju čita te kolone iz `knjige`.
+  Isti panel je i u dijalogu knjige na „Све књиге” (dugme „Допуни са линка”, režim `dopuna` u `BibliotekarKnjige.jsx`).
 - CSV (`nabavka-logika.js`): UTF-8 sa BOM-om, `sep=;`, polja u navodnicima, tekst koji liči na formulu dobija apostrof,
   ISBN se piše kao `="…"`.
 

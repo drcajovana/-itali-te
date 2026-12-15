@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Dijalog from "../components/Dijalog.jsx";
+import DopunaKnjige from "../components/DopunaKnjige.jsx";
 import Korica from "../components/Korica.jsx";
 import SlikajKoricu from "../components/SlikajKoricu.jsx";
 import Sklopivo from "../components/Sklopivo.jsx";
@@ -19,6 +20,7 @@ import { tekst } from "../lib/tekst.js";
 
 const T = tekst.pregledKnjiga;
 const TK = tekst.korice;
+const TD = tekst.nabavka.dopuna;
 
 // Jedan broj iz zbira: veliki broj i natpis ispod.
 function Broj({ broj, natpis }) {
@@ -49,7 +51,7 @@ function Podatak({ natpis, vrednost }) {
 // dodiruju. Brisanje odnosi i stavke na policama, utiske i preporuke, pa potvrda piše koliko čitalaca knjigu ima na polici.
 function KnjigaDijalog({ k: pocetna, uloga, onZatvori, naIzmenjeno, naObrisano }) {
   const [k, setK] = useState(pocetna);
-  const [rezim, setRezim] = useState("pregled"); // "pregled" | "izmena" | "brisanje"
+  const [rezim, setRezim] = useState("pregled"); // "pregled" | "izmena" | "brisanje" | "dopuna"
   const [forma, setForma] = useState(() => poljaIzmene(pocetna));
   const [zauzet, setZauzet] = useState(false);
   const [greska, setGreska] = useState(null);
@@ -188,6 +190,28 @@ function KnjigaDijalog({ k: pocetna, uloga, onZatvori, naIzmenjeno, naObrisano }
     );
   }
 
+  // Dopuna sa linka (isti panel kao na ekranu „Набавка"): izdavač, godina i korica sa stranice knjige, uz potvrdu pre upisa.
+  if (rezim === "dopuna") {
+    return (
+      <Dijalog naslov={k.naslov} onZatvori={() => setRezim("pregled")}>
+        <DopunaKnjige
+          knjiga={{ ...k, odluka_postavljena: k.odluka != null }}
+          onZatvori={() => setRezim("pregled")}
+          onIzmena={(izmena) => {
+            let nova;
+            if (izmena.tip === "korica") nova = { korice_url: izmena.korice_url, korice_izvor: izmena.korice_izvor };
+            else {
+              const n = izmena.knjiga;
+              nova = { izdavac: n.izdavac, godina: n.godina, korice_url: n.korice_url, korice_izvor: n.korice_izvor, odluka: n.odluka_nabavke ?? (n.u_fondu ? "imamo" : null) };
+            }
+            setK((x) => ({ ...x, ...nova }));
+            naIzmenjeno(k.id, nova);
+          }}
+        />
+      </Dijalog>
+    );
+  }
+
   if (rezim === "brisanje") {
     return (
       <Dijalog naslov={popuni(T.brisanje.pitanje, { naslov: k.naslov })} onZatvori={onZatvori} zauzet={zauzet}>
@@ -273,6 +297,16 @@ function KnjigaDijalog({ k: pocetna, uloga, onZatvori, naIzmenjeno, naObrisano }
             {T.obrisi}
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => {
+            setGreska(null);
+            setRezim("dopuna");
+          }}
+          className={`${MALO_DUGME} text-bordo`}
+        >
+          {TD.dugme}
+        </button>
         {/* samo slika: postavlja ili zamenjuje koricu postojeće knjige, ostali podaci se ne diraju (isti tok kao na stranici knjige) */}
         <SlikajKoricu
           knjigaId={k.id}
