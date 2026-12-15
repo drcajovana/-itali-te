@@ -388,7 +388,7 @@ ima nerešenih prijava, a na početnom ekranu osoblja piše koliko ih je.
 Ekran **Čitaoci** (`/citaoci`) i profil povezanog čitaoca (`/citaoci/:id`) rade samo preko postojećih tabela i funkcija
 (`veze`, `blokade`, `preporuke`, `prijave`, `posalji_poziv`, `prihvati_poziv`) i dva nova pogleda iz migracije 0019.
 
-- **Veza je samo pozivom.** Član unosi šifru poziva drugog člana (razmaci i mala slova su u redu), drugi prihvata ili odbija. *(Ekran „Читаоци” trenutno nema polje za unos šifre ni prikaz sopstvene šifre: uklonjeno 2026-12-15; šifra je na profilu.)*
+- **Veza je samo pozivom.** Član unosi šifru poziva drugog člana (razmaci i mala slova su u redu), drugi prihvata ili odbija.
   Nema spiska članova ni pretrage članova. Nepostojeća šifra, sopstvena šifra i šifra člana koji je blokirao (ili je blokiran)
   daju **istu** grešku u bazi (`P0001`), a ekran pokazuje jednu poruku.
 - **Drugom članu se vidi samo nadimak**, iz pogleda `moje_veze` i `moje_preporuke` (`security_invoker`, samo moje veze, bez
