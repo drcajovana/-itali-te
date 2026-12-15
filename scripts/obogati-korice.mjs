@@ -2,6 +2,7 @@
 //
 //   npm run admin:obogati-korice -- --izdavac=laguna                    probno (podrazumevano): ništa se ne upisuje
 //   npm run admin:obogati-korice -- --izdavac=laguna --uzorak=20        samo prvih 20 knjiga koje čekaju (isto: --limit=20)
+//   npm run admin:obogati-korice -- --izdavac=sve --kreirane-od=2026-12-15   samo knjige upisane od tog datuma (npr. tek uvezene)
 //   npm run admin:obogati-korice -- --izdavac=laguna --upisi            preuzima slike u Storage i upisuje korice_url
 //   --open-library                                                      za knjige koje izdavač ne daje: Open Library po ISBN-u (13, pa 10)
 //   --ponovo                                                            ignoriše zapamćeno stanje (keš odgovora ostaje)
@@ -57,6 +58,11 @@ const KORISNA = SVE && Boolean(arg("korisna"));
 // bez ovoga bi i on bio odbijen, pa bi se smatralo da ništa nije zabranjeno.
 const DOMENI_STRANICA = [...DOZVOLJENI_DOMENI, ...IZDAVACI.korisna.straniceDomeni];
 const PONOVO = Boolean(arg("ponovo"));
+const KREIRANE_OD = vrednost("kreirane-od"); // samo knjige upisane od tog datuma (npr. 2026-12-15), da se obrade samo nove
+if (KREIRANE_OD && Number.isNaN(Date.parse(KREIRANE_OD))) {
+  console.error("--kreirane-od mora biti datum, npr. --kreirane-od=2026-12-15");
+  process.exit(2);
+}
 const UZORAK = vrednost("uzorak") ?? vrednost("limit") ? Math.max(1, Number(vrednost("uzorak") ?? vrednost("limit"))) : null;
 const PRIMERA = 10;
 const KES_DIR = "uvoz/kes-korice";
@@ -162,6 +168,7 @@ async function ucitajKandidate() {
       .is("korice_url", null)
       .is("spojena_sa_id", null);
     if (SVE) upit = upit.not("isbn", "is", null); // režim „sve": samo knjige sa ISBN-om
+    if (KREIRANE_OD) upit = upit.gte("kreirana", new Date(KREIRANE_OD).toISOString());
     const { data, error } = await upit.order("id").range(od, od + 999);
     if (error) throw new Error(`čitanje knjiga: ${error.message}`);
     sve.push(...data);
