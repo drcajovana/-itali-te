@@ -4,12 +4,10 @@ import Avatar from "../components/Avatar.jsx";
 import Korica from "../components/Korica.jsx";
 import PrijaviStavku from "../components/PrijaviStavku.jsx";
 import Skeleton from "../components/Skeleton.jsx";
-import Sklopivo from "../components/Sklopivo.jsx";
 import SpisakBlokiranih from "../components/SpisakBlokiranih.jsx";
-import { GreskaApija } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
-import { grupisiVeze, prikaznoIme, urediSifru } from "../lib/citaoci-logika.js";
-import { javiPromenu, oznaciObradjenom, posaljiPoziv, preporukaNaPolicu, prihvatiPoziv, ucitajPreporuke, ucitajVeze, ucitajVezu, ukloniPoziv } from "../lib/citaoci.js";
+import { grupisiVeze, prikaznoIme } from "../lib/citaoci-logika.js";
+import { javiPromenu, oznaciObradjenom, preporukaNaPolicu, prihvatiPoziv, ucitajPreporuke, ucitajVeze, ukloniPoziv } from "../lib/citaoci.js";
 import { datumIzVremena } from "../lib/osoblje-logika.js";
 import { formatDatum } from "../lib/polica-logika.js";
 import { stil } from "../lib/stil.js";
@@ -65,20 +63,14 @@ function Preporuka({ p, datum, zauzet, onZelim, onProcitano, onNije }) {
   );
 }
 
-// Čitaoci: prvo ono što čeka (pozivi i preporuke), pa povezani čitaoci, a moja šifra poziva i poziv drugom
-// čitaocu su u sklopljenoj kartici na dnu (otvorena je dok nema nijednog povezanog). Pravila: veza je samo pozivom (nema spiska članova ni pretrage),
-// nepostojeća šifra i šifra blokiranog člana daju istu poruku, a o drugom članu se vidi samo nadimak
+// Čitaoci: prvo ono što čeka (pozivi i preporuke), pa povezani čitaoci. Šifra poziva i unos tuđe šifre se ovde ne prikazuju
+// (šifra je na profilu). Pravila: veza je samo pozivom (nema spiska članova ni pretrage), a o drugom članu se vidi samo nadimak
 // (iz pogleda moje_veze i moje_preporuke, migracija 0019).
 export default function Citaoci() {
   const { clan } = useAuth();
-  const [kopirano, setKopirano] = useState(null);
-  const [sifra, setSifra] = useState("");
-  const [saljem, setSaljem] = useState(false);
-  const [pozivPoruka, setPozivPoruka] = useState(null);
   const [stanje, setStanje] = useState({ ucitava: true, veze: [], preporuke: [], greska: false });
   const [zauzet, setZauzet] = useState(null); // id veze ili preporuke koja se menja
   const [poruka, setPoruka] = useState(null);
-  const [pozivIzbor, setPozivIzbor] = useState(null); // null: član još nije sam otvorio ni zatvorio karticu za poziv
 
   const [osvezi, setOsvezi] = useState(0);
   const ucitaj = () => setOsvezi((n) => n + 1); // ponovo učitava veze i preporuke
@@ -95,38 +87,6 @@ export default function Citaoci() {
       otkazano = true;
     };
   }, [osvezi]);
-
-  async function kopiraj() {
-    try {
-      await navigator.clipboard.writeText(clan.sifra_poziva);
-      setKopirano({ tekst: T.kopirano });
-    } catch {
-      setKopirano({ tekst: T.nijeKopirano, greska: true });
-    }
-  }
-
-  async function pozovi(e) {
-    e.preventDefault();
-    if (saljem) return;
-    const s = urediSifru(sifra);
-    if (!s) return setPozivPoruka({ tekst: T.poziv.prazno, greska: true });
-    setSaljem(true);
-    setPozivPoruka(null);
-    try {
-      const vezaId = await posaljiPoziv(s);
-      const veza = await ucitajVezu(vezaId).catch(() => null);
-      const odgovor = veza?.status === "prihvacena" ? T.poziv.vecPovezani : veza?.smer === "primljen" ? T.poziv.vecPozvao : T.poziv.poslat;
-      setPozivPoruka({ tekst: odgovor });
-      setSifra("");
-      ucitaj();
-      javiPromenu();
-    } catch (err) {
-      console.error("poziv:", err?.kod ?? err?.code);
-      // nepostojeća šifra i blokada daju istu poruku (baza vraća istu grešku)
-      setPozivPoruka({ tekst: err instanceof GreskaApija && err.kod === "sifra_nije_nadjena" ? T.poziv.nijeNadjena : T.poziv.greska, greska: true });
-    }
-    setSaljem(false);
-  }
 
   async function uradi(id, posao, uspeh) {
     if (zauzet) return;
@@ -163,7 +123,6 @@ export default function Citaoci() {
   const { primljeni, poslati, povezani } = grupisiVeze(stanje.veze);
   const kada = (iso) => formatDatum(datumIzVremena(iso));
   const imaCekanja = primljeni.length > 0 || stanje.preporuke.length > 0;
-  const pozivOtvoren = pozivIzbor ?? (!stanje.ucitava && !stanje.greska && povezani.length === 0);
 
   return (
     <>
@@ -266,59 +225,6 @@ export default function Citaoci() {
           </ul>
         </section>
       )}
-
-      {/* moja šifra i poziv drugom čitaocu: otvaraju se po potrebi */}
-      <div className="mt-7">
-        <Sklopivo naslov={T.poziv.naslov} opis={T.poziv.opis} ikona={<path d="M10 4.8a3.2 3.2 0 110 6.4 3.2 3.2 0 010-6.4zM4 19.5c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5M18.5 7v6M15.5 10h6" />} otvoreno={pozivOtvoren} naPrebaci={() => setPozivIzbor(!pozivOtvoren)}>
-          <div className="relative overflow-hidden rounded-velik bg-bordo p-5 text-white">
-            <div aria-hidden="true" className="absolute -right-10 -top-10 size-[150px] rounded-full bg-white/[.07]" />
-            <p className="relative text-xs opacity-80">{T.sifraOznaka}</p>
-            <p className="relative mt-1 font-naslov text-[27px] font-extrabold tracking-[.02em]">{clan.sifra_poziva}</p>
-            <button
-              type="button"
-              onClick={kopiraj}
-              className="relative mt-3.5 flex min-h-11 w-full items-center justify-center rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/25"
-            >
-              {T.podeli}
-            </button>
-            {kopirano && (
-              <p role={kopirano.greska ? "alert" : "status"} className="relative mt-2 text-sm font-medium">
-                {kopirano.tekst}
-              </p>
-            )}
-          </div>
-          <p className="mt-3 text-sm text-mastilo-2">{T.sifraPomoc}</p>
-
-          <form onSubmit={pozovi} className="mt-4 space-y-3" noValidate>
-            <p className="text-sm text-mastilo-2">{T.poziv.uvod}</p>
-            <label htmlFor="sifra-poziva" className="text-sm font-medium text-mastilo-2">
-              {T.poziv.polje}
-            </label>
-            <input
-              id="sifra-poziva"
-              type="text"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={40}
-              value={sifra}
-              onChange={(e) => {
-                setSifra(e.target.value);
-                setPozivPoruka(null);
-              }}
-              className={stil.polje}
-            />
-            {pozivPoruka && (
-              <p role={pozivPoruka.greska ? "alert" : "status"} className={`text-sm font-medium ${pozivPoruka.greska ? "text-bordo" : ""}`}>
-                {pozivPoruka.tekst}
-              </p>
-            )}
-            <button type="submit" disabled={saljem} className={stil.veliko}>
-              {saljem ? T.poziv.saljem : T.poziv.dugme}
-            </button>
-          </form>
-        </Sklopivo>
-      </div>
 
       <SpisakBlokiranih />
     </>

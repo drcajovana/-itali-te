@@ -257,6 +257,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - **Odblokiranje** (0023): spisak dolazi iz pogleda `moje_blokade` (samo moje blokade, samo nadimak), a odblokiranje je običan DELETE svoje
   blokade (`blokade_svoje`). Veza se ne vraća sama (pri blokadi je obrisana). Blokirani ne saznaje ni za blokadu ni za odblokiranje: nikakav
   signal, nikakva poruka. Ekran Читаоци ne pominje blokadu u toku poziva (isti odgovor za nepostojeću i blokiranu šifru).
+  **Od 2026-12-15 ekran Читаоци nema šifru poziva ni unos tuđe šifre** (sklopiva kartica „Позови читаоца” je uklonjena po zahtevu; šifra je i dalje na profilu). Funkcija `posaljiPoziv` i migracija `posalji_poziv` ostaju u kodu/bazi, ali ih nijedan ekran ne poziva.
 
 ## Slika na profilu (migracija 0031)
 
