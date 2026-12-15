@@ -37,14 +37,19 @@ export default function SlikaProfila() {
   return (
     <section aria-label={T.naslov} className={`${stil.karta} mt-4 flex flex-col items-center gap-3 text-center`}>
       <Avatar id={clan.id} nadimak={clan.nadimak || clan.ime} slika={clan.avatar_url} velicina="profil" />
-      <p className="text-sm text-mastilo-2">{T.koVidi}</p>
       <input ref={ulaz} type="file" accept="image/*" onChange={naIzbor} tabIndex={-1} aria-hidden="true" className="sr-only" />
-      <div className="flex flex-wrap justify-center gap-2">
-        <button type="button" disabled={radi} onClick={() => ulaz.current?.click()} className={stil.pilulaPuna}>
+      <div className="flex w-full max-w-sm flex-col gap-2 sm:flex-row">
+        <button type="button" disabled={radi} onClick={() => ulaz.current?.click()} className={`${stil.veliko} flex flex-1 items-center justify-center gap-2 disabled:opacity-60`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 flex-none fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3V19H4zM12 16.2a3.4 3.4 0 100-6.8 3.4 3.4 0 000 6.8z" />
+          </svg>
           {radi ? tekst.opste.sacekajte : clan.avatar_url ? T.promeni : T.postavi}
         </button>
         {clan.avatar_url && (
-          <button type="button" disabled={radi} onClick={() => uradi(() => ukloniSliku(clan.id, clan.avatar_url))} className={stil.pilula}>
+          <button type="button" disabled={radi} onClick={() => uradi(() => ukloniSliku(clan.id, clan.avatar_url))} className={`${stil.okvirno} flex flex-1 items-center justify-center gap-2 disabled:opacity-60`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 flex-none fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" />
+            </svg>
             {T.ukloni}
           </button>
         )}

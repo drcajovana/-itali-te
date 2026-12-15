@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Skeleton from "../components/Skeleton.jsx";
+import DopunaKnjige from "../components/DopunaKnjige.jsx";
 import Korica from "../components/Korica.jsx";
 import { brojeviPoFilteru, FILTERI, filtrirajNabavku, imeFajlaNabavke, izvestajUCsv, ODLUKE, poredjajNabavku, saNovomOdlukom } from "../lib/nabavka-logika.js";
 import { postaviOdluku, ucitajNabavku } from "../lib/nabavka.js";
@@ -21,6 +22,7 @@ export default function BibliotekarNabavka() {
   const [upit, setUpit] = useState("");
   const [zauzet, setZauzet] = useState(null);
   const [poruka, setPoruka] = useState(null);
+  const [dopunjuje, setDopunjuje] = useState(null); // id knjige čiji je panel „Допуни са линка” otvoren
 
   useEffect(() => {
     let otkazano = false;
@@ -51,6 +53,20 @@ export default function BibliotekarNabavka() {
       setPoruka({ tekst: T.nijeSacuvano, greska: true });
     }
     setZauzet(null);
+  }
+
+  // Izmena reda posle dopune: korica (odmah po preuzimanju/slikanju) ili sačuvani podaci (izdavač, godina, i odluka ako je izabrana).
+  function naIzmeni(r, izmena) {
+    if (izmena.tip === "podaci") setPoruka({ tekst: `${T.dopuna.sacuvano} ${r.naslov}` }); // kartica može da napusti prikaz „Нове”, pa potvrda stoji na ekranu
+    setStanje((s) => ({
+      ...s,
+      redovi: s.redovi.map((x) => {
+        if (x.id !== r.id) return x;
+        if (izmena.tip === "korica") return { ...x, korice_url: izmena.korice_url, korice_izvor: izmena.korice_izvor };
+        const k = izmena.knjiga;
+        return saNovomOdlukom({ ...x, izdavac: k.izdavac, korice_url: k.korice_url, korice_izvor: k.korice_izvor }, k); // k nosi i trenutnu odluku iz baze
+      }),
+    }));
   }
 
   function preuzmi() {
@@ -141,6 +157,14 @@ export default function BibliotekarNabavka() {
                 </button>
               </div>
               {r.odluka_postavljena && r.odluka_datum && <p className="mt-2 text-xs text-mastilo-2">{T.odlukaOd.replace("{datum}", formatDatum(datumIzVremena(r.odluka_datum)))}</p>}
+
+              {dopunjuje === r.id ? (
+                <DopunaKnjige knjiga={r} onIzmena={(izmena) => naIzmeni(r, izmena)} onZatvori={() => setDopunjuje(null)} />
+              ) : (
+                <button type="button" onClick={() => setDopunjuje(r.id)} className={`${stil.okvirno} mt-3`}>
+                  {T.dopuna.dugme}
+                </button>
+              )}
             </li>
           ))}
         </ul>

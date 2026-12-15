@@ -320,6 +320,12 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   upiše naslov ne može da je postavi. **Okidač radi samo pri izmeni (UPDATE), ne pri upisu (INSERT)**: ekran za unos zato
   sam upisuje `odluka_nabavke` (`imamo`/`nabavljamo` po stanju kartice) i `odluka_datum` uz knjigu (`urediUnos`), pa sačuvana
   knjiga nije među „Нове"; `u_fondu` je već u skladu sa odlukom. Datum pri upisu je sat bibliotekara.
+- **Допуна са линка** (dugme na svakoj kartici, `DopunaKnjige.jsx`, logika u `src/lib/dopuna-knjige.js`, upis `dopuniKnjigu` u `nabavka.js`): za knjigu koju je član sam dodao
+  bibliotekar/administrator nalepi adresu stranice knjige; isti čitač kao pri unosu (`api/iz-linka.js`) vraća izdavača, godinu i adresu korice, koje se upisuju u polja
+  na izmenu. Korica ide kroz isti `KoricaIzbor` (server preuzima sliku, `api/korica-iz-linka.js`; ili fotografija). Odluka „Имамо"/„Набављамо" se bira u istom panelu.
+  **Pravila:** sa stranice se NE uzimaju naslov, autor, ISBN ni opis (naslov i autor služe samo za proveru „da li je prava knjiga"); ništa se ne upisuje dok se ne
+  pritisne „Сачувај"; upis je JEDNA izmena reda (izdavač, godina, i odluka ako je izabrana) običnim klijentom (RLS `knjige_update_bibliotekar`), bez novog API-ja
+  i bez migracije. Pogled za nabavku ne nosi godinu ni stanje korice, pa panel pri otvaranju čita te kolone iz `knjige`.
 - CSV (`nabavka-logika.js`): UTF-8 sa BOM-om, `sep=;`, polja u navodnicima, tekst koji liči na formulu dobija apostrof,
   ISBN se piše kao `="…"`.
 

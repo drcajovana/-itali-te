@@ -49,7 +49,6 @@ export default function BibliotekarPocetna() {
   return (
     <>
       <h1 className={`${stil.naslov} pt-2`}>{T.naslov}</h1>
-      <p className={stil.uvod}>{T.uvod}</p>
       <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
         {STAVKE.map((s) => (
           <li key={s.kljuc} className="flex">

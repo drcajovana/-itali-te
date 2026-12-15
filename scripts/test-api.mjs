@@ -1928,6 +1928,45 @@ faza("16d. Unos knjiga u fond skeniranjem bar-koda (unos-skeniranjem.js, Bibliot
   provera("tekstovi skeniranja pri unosu postoje (ćirilica), uz status „Већ у бази” i poruku kad podaci nisu nađeni", ["naslov", "uvod", "dugme", "vecNaSpisku", "skenirano", "googleNije"].every((k) => /[А-Яа-я]/.test(tu.skener[k])) && /[А-Яа-я]/.test(tu.status.postoji) && /[А-Яа-я]/.test(tu.delimicnoSkenirano));
 }
 
+faza("16e. Dopuna knjige sa linka na ekranu Nabavka (dopuna-knjige.js, DopunaKnjige, nabavka.js, tekst) i uklonjene rečenice");
+{
+  const D = await import("../src/lib/dopuna-knjige.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const knjiga = { id: "k1", naslov: "Igračka-plačka", autor: "Hana Pišćević", izdavac: null };
+
+  const r = { naslov: "ИГРАЧКА ПЛАЧКА", autori: ["Хана Пишчевић"], izdavac: "  Booka  ", godina: 2024, isbn: "9788663743571", korica: "https://booka.rs/korica.jpg", opis: "Opis sa sajta" };
+  const p = D.predlogDopune(knjiga, r);
+  provera("dopuna: sa stranice se uzimaju izdavač, godina i adresa korice (uređeno), a naslov i autor samo za proveru", p.izdavac === "Booka" && p.godina === "2024" && p.korica === "https://booka.rs/korica.jpg" && p.naslov === "ИГРАЧКА ПЛАЧКА" && p.autor === "Хана Пишчевић" && !p.drugaKnjiga && !p.nista, p);
+  provera("dopuna: predlog nikad ne nosi ISBN ni opis sa stranice", !("isbn" in p) && !("opis" in p) && !JSON.stringify(p).includes("Opis sa sajta"));
+  provera("dopuna: stranica druge knjige se prepoznaje (upozorenje), prazna stranica je „ništa”", D.predlogDopune(knjiga, { naslov: "Znakovi pored puta" }).drugaKnjiga === true && D.predlogDopune(knjiga, {}).nista === true && D.predlogDopune(knjiga, null).nista === true && D.predlogDopune(knjiga, { naslov: "x", godina: "abc" }).godina === "");
+  provera("dopuna: poklapanje naslova ne zavisi od pisma ni od kvačica, a bez naslova nema upozorenja", D.naslovSePoklapa("Đorđe i zmaj", "ЂОРЂЕ И ЗМАЈ") === true && D.naslovSePoklapa("Dnevnik jednog ludaka", "Hobit") === false && D.naslovSePoklapa("", "Hobit") === true && D.naslovSePoklapa("Hobit", null) === true);
+
+  const u = D.urediDopunu({ izdavac: "  Laguna  ", godina: " 2020 " });
+  provera("dopuna: provera polja uređuje izdavača i godinu; prazno je dozvoljeno (null)", u.ok && u.podaci.izdavac === "Laguna" && u.podaci.godina === 2020 && D.urediDopunu({ izdavac: "", godina: "" }).podaci.izdavac === null && D.urediDopunu({ izdavac: "", godina: "" }).podaci.godina === null);
+  provera("dopuna: neispravna godina i predugačak izdavač se odbijaju", D.urediDopunu({ godina: "20" }).polje === "godina" && D.urediDopunu({ godina: "1200" }).ok === false && D.urediDopunu({ godina: "2300" }).ok === false && D.urediDopunu({ izdavac: "x".repeat(151) }).polje === "izdavac" && D.urediDopunu({ izdavac: "x".repeat(150) }).ok);
+  provera("dopuna: izbor odluke je samo „Имамо” ili „Набављамо”", JSON.stringify(D.ODLUKE_DOPUNE) === JSON.stringify(["imamo", "nabavljamo"]));
+
+  const nab = izvor("src/lib/nabavka.js");
+  const upd = nab.slice(nab.indexOf("export async function dopuniKnjigu"));
+  provera("dopuna: upis je JEDNA izmena reda sa izdavačem, godinom i (ako je izabrana) odlukom, bez naslova, autora i ISBN-a", /update\(izmena\)/.test(upd) && /const izmena = \{ izdavac: podaci\.izdavac, godina: podaci\.godina \}/.test(upd) && /if \(odluka\) izmena\.odluka_nabavke = odluka/.test(upd) && !/naslov|autor|isbn:/.test(upd.split("\n").filter((x) => /izmena|update/.test(x)).join("\n")));
+  provera("dopuna: nema upisa preko service_role-a ni novog API-ja (običan klijent, RLS knjige_update_bibliotekar)", !/service_role|servisni/i.test(nab) && /supabase\.from\("knjige"\)\.update\(izmena\)/.test(nab));
+
+  const kom = izvor("src/components/DopunaKnjige.jsx");
+  provera("komponenta: čita stranicu istim izLinka, koricu preuzima isti KoricaIzbor (server api/korica-iz-linka), upis tek na „Сачувај”", /izLinka\(link\.trim\(\)\)/.test(kom) && /<KoricaIzbor/.test(kom) && /predlog=\{procitano\?\.korica \?\? null\}/.test(kom) && /onClick=\{sacuvaj\}/.test(kom) && !/useEffect\([^)]*dopuniKnjigu/.test(kom));
+  provera("komponenta: pročitano se NE upisuje samo od sebe (dopuniKnjigu se zove samo iz sacuvaj)", (kom.match(/dopuniKnjigu\(/g) ?? []).length === 1 && /async function sacuvaj\(\)[\s\S]*dopuniKnjigu\(knjiga\.id/.test(kom));
+  const nabEkran = izvor("src/pages/BibliotekarNabavka.jsx");
+  provera("ekran Набавка: svaka kartica ima „Допуни са линка” i otvara panel; ekran i dalje ne čita ništa o članovima", /<DopunaKnjige knjiga=\{r\}/.test(nabEkran) && /T\.dopuna\.dugme/.test(nabEkran) && !/from\("(clanovi|polica)"\)|clan_id/.test(nabEkran));
+  const d = TT.nabavka.dopuna;
+  provera("tekstovi dopune postoje (ćirilica) i svaka greška ima poruku", ["dugme", "naslov", "uvod", "link", "procitaj", "citam", "procitano", "drugaKnjiga", "nista", "izdavac", "godina", "korica", "odluka", "sacuvaj", "cuvam", "sacuvano"].every((k) => /[А-Яа-я]/.test(d[k])) && ["izdavac_predugo", "godina_neispravno", "opsta", "nema_dozvole", "ucitavanje"].every((k) => /[А-Яа-я]/.test(d.greske[k])));
+
+  // uklonjene rečenice
+  provera("Biblioteka: nema rečenice „Алати за библиотекаре и администраторе.” (ni teksta, ni prikaza)", !("uvod" in TT.osoblje) && !izvor("src/pages/BibliotekarPocetna.jsx").includes("T.uvod"));
+  provera("Profil: nema rečenice „Слику виде само читаоци…” (ni teksta, ni prikaza)", !("koVidi" in TT.slikaProfila) && !izvor("src/components/SlikaProfila.jsx").includes("koVidi"));
+  const sl = izvor("src/components/SlikaProfila.jsx");
+  provera("Profil: „Промени слику” je velika puna dugmad, „Уклони слику” okvirna, obe sa ikonom, jedno do drugog (na telefonu jedno ispod drugog)", /stil\.veliko[\s\S]*T\.promeni/.test(sl) && /stil\.okvirno[\s\S]*T\.ukloni/.test(sl) && (sl.match(/<svg /g) ?? []).length === 2 && /flex-col[^"]*sm:flex-row/.test(sl));
+}
+
 faza("16c. Privatne beleške i citati (beleske-logika.js, beleske.js, Beleske.jsx, pravila, migracija 0036)");
 {
   const B = await import("../src/lib/beleske-logika.js");
