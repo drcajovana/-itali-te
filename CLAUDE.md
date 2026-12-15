@@ -276,7 +276,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   ni za povezane). Značke se NE čuvaju, računaju se iz police i cilja; vidi ih samo sam član. Ne dodavati rang-liste ni prikaz značaka drugim članovima.
 - Knjiga ulazi u godinu u kojoj je označena kao pročitana (`polica.datum_kraja`); pročitana bez datuma ulazi samo u značke. Strane se sabiraju samo za knjige sa
   upisanim `ukupno_strana`, pa je pločica „Страна, најмање” dok ijednoj nedostaje. Cilj se postavlja samo za tekuću godinu; ranije godine se samo gledaju.
-- Cilj i značke nisu pomenuti u tekstu pravila (`tekst.pravila`); to ostaje odluka vlasnice.
+- U tekstu pravila (`tekst.pravila`, odobrila vlasnica): cilj je u prvoj stavci „Шта се чува о вама” i ima svoju rečenicu (vidi ga samo član; značke se računaju, ne čuvaju se). Brisanje naloga pominje beleške, citate i cilj. Ne menjati bez nje.
 
 ## Skeniranje bar-koda (Pretraga)
 
@@ -293,6 +293,12 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - **Vidi i menja ih samo član** (politika `beleske_svoje`; nema politike za bibliotekara ni za povezane, nema pogleda koji ih prikazuje). Ne dodavati ih u bibliotekarske ekrane,
   izveštaje ni izvoze. Tekst pravila (odobrila vlasnica): „Белешке и цитате које уписујете уз књигу види само ви. Библиотекари их не виде у апликацији.” Ne menjati bez nje.
 - Tekst beleške ne ide nigde osim u našu bazu (nikakvi spoljni servisi, ni AI). Briše se sa članom i sa knjigom.
+- „Скенирај текст” (obrazac nove i izmenjene beleške): fotografija stranice → tekst, **samo na uređaju** (Tesseract.js, WebAssembly). Slika se ne šalje ni čuva. Dugme se prikazuje samo
+  gde `podrzanOcr()` (`src/lib/ocr.js`) kaže da uređaj ume. Ekran je `SkenerTeksta.jsx` u `Dijalog`-u: pismo (ćirilica `srp` / latinica `srp_latn`), „Сликај страницу” (capture) ili
+  „Изабери слику”, pa pročitan tekst u polju za proveru; `ubaciProcitano` ga dodaje iza teksta beleške (granica 2000). Uređivanje izlaza (spajanje redova, crtice) je u `src/lib/ocr-logika.js`.
+- Program, jezgro i jezički podaci su na našem sajtu, ne na CDN-u: `scripts/vite-ocr-plugin.mjs` ih iz `node_modules` stavlja u `/ocr/` (oko 3.3 MB podataka + 3.9 MB jezgra, preuzima
+  se tek pri prvom skeniranju). Service Worker ih ne kešira (`globIgnores: ocr/**`). Paketi: `tesseract.js`, `@tesseract.js-data/srp`, `@tesseract.js-data/srp_latn` (odobrila vlasnica).
+  Ne vraćati podrazumevane CDN adrese (`workerPath`, `corePath`, `langPath` se uvek zadaju). Proba: lažna kamera i generisana slika štampanog teksta; prava fotografija sa telefona nije probana.
 
 ## Nabavka (/bibliotekar/nabavka)
 

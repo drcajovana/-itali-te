@@ -1589,7 +1589,7 @@ faza("14. Korica sa linka (api/korica-iz-linka.js): samo bibliotekar, slika se p
     const kod = readFileSync(new URL("../api/korica-iz-linka.js", import.meta.url), "utf8") + readFileSync(new URL("../api/_lib/slika.js", import.meta.url), "utf8");
     provera("korica-iz-linka ne menja veličinu slike na serveru i ne koristi biblioteke za slike", !/sharp|jimp|canvas|imagemagick|gm\(|resize/i.test(kod.replace(/\/\/.*$/gm, "")));
     const paket = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) i tri paketa @dnd-kit za prevlačenje knjiga na polici (0033)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss"]), Object.keys(paket.dependencies));
+    provera("nema novih zavisnosti u package.json osim dva paketa fontova iz koraka 10 (@fontsource-variable/onest i /inter, fontovi iz projekta umesto sa Google-a) tri paketa @dnd-kit za prevlačenje knjiga na polici (0033) i tri paketa za čitanje teksta sa slike na uređaju (tesseract.js i srpski podaci za ćirilicu i latinicu, odobrila vlasnica)", JSON.stringify(Object.keys(paket.dependencies).sort()) === JSON.stringify(["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities", "@fontsource-variable/inter", "@fontsource-variable/onest", "@supabase/supabase-js", "@tailwindcss/vite", "@tesseract.js-data/srp", "@tesseract.js-data/srp_latn", "linkedom", "react", "react-dom", "react-router-dom", "tailwindcss", "tesseract.js"]), Object.keys(paket.dependencies));
     const sql14 = readFileSync(new URL("../supabase/migrations/0014_korice_preuzeto.sql", import.meta.url), "utf8").replace(/^--.*$/gm, "");
     provera("migracija 0014: kolona korice_poreklo, izvor 'preuzeto', bucket 1.5 MB (1572864), okidač prati korice_poreklo",
       /add column if not exists korice_poreklo text/.test(sql14) && /'preuzeto'\)\)/.test(sql14) && /1572864/.test(sql14) && /update of korice_url, korice_izvor, korice_poreklo/.test(sql14));
@@ -1876,6 +1876,38 @@ faza("16a. Skeniranje bar-koda (skener-logika.js, skener.js, SkenerKoda.jsx, Pre
   provera("skener: vercel.json dozvoljava kameru samo ovoj stranici (camera=(self)), mikrofon i lokacija ostaju zabranjeni", /"camera=\(self\), microphone=\(\), geolocation=\(\)"/.test(izvor("vercel.json")));
 }
 
+faza("16d. Skeniranje teksta kamerom za beleške (ocr-logika.js, ocr.js, SkenerTeksta.jsx, vite-ocr-plugin, tekst)");
+{
+  const O = await import("../src/lib/ocr-logika.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const bezKom = (t) => t.replace(/\/\/.*$/gm, "");
+
+  provera("ocr: slika se umanjuje tako da duža strana ne pređe 1800 px, razmera ostaje, manja slika se ne dira", JSON.stringify(O.novaVelicina(3600, 1800)) === JSON.stringify({ sirina: 1800, visina: 900 }) && JSON.stringify(O.novaVelicina(1200, 4000, 2000)) === JSON.stringify({ sirina: 600, visina: 2000 }) && JSON.stringify(O.novaVelicina(800, 600)) === JSON.stringify({ sirina: 800, visina: 600 }) && JSON.stringify(O.novaVelicina(1800, 10)) === JSON.stringify({ sirina: 1800, visina: 10 }));
+  provera("ocr: pismo bira jezik: ćirilica srp, latinica srp_latn", O.JEZIK_PISMA.cirilica === "srp" && O.JEZIK_PISMA.latinica === "srp_latn" && O.PISMA.length === 2);
+  provera("ocr: pročitan tekst: redovi iste rečenice se spajaju, prazan red ostaje kraj pasusa samo iza kraja rečenice, inače se redovi spajaju", O.urediProcitanTekst("Први ред\nдруги ред.\n\n\nНови пасус\nкрај.\n") === "Први ред други ред.\n\nНови пасус крај." && O.urediProcitanTekst("Први ред\n\nдруги ред\n\nкрај.") === "Први ред други ред крај.");
+  provera("ocr: reč prelomljena crticom se spaja samo ako sledeći red počinje malim slovom", O.urediProcitanTekst("чита-\nоци воле") === "читаоци воле" && O.urediProcitanTekst("Пример -\nНови ред") === "Пример - Нови ред" && O.urediProcitanTekst("Сава-\nДунав") === "Сава- Дунав");
+  provera("ocr: višestruki razmaci i razmaci sa krajeva se skidaju, \\r\\n se tretira kao novi red, meka crtica nestaje, prazno daje prazno", O.urediProcitanTekst("  а   б \u00a0 в  \r\n  г ") === "а б в г" && O.urediProcitanTekst("ка\u00adко") === "како" && O.urediProcitanTekst("") === "" && O.urediProcitanTekst(null) === "" && O.urediProcitanTekst(" \n \n ") === "");
+  provera("ocr: ubacivanje: iza postojećeg teksta, odvojeno praznim redom; prazno polje dobija samo pročitano; preko granice se skraćuje", JSON.stringify(O.ubaciProcitano("Moje", "Citat", 100)) === JSON.stringify({ tekst: "Moje\n\nCitat", skraceno: false }) && JSON.stringify(O.ubaciProcitano("", " Citat ", 100)) === JSON.stringify({ tekst: "Citat", skraceno: false }) && JSON.stringify(O.ubaciProcitano("Moje  \n", "", 100)) === JSON.stringify({ tekst: "Moje", skraceno: false }) && O.ubaciProcitano("a".repeat(10), "b".repeat(10), 15).tekst.length === 15 && O.ubaciProcitano("a".repeat(10), "b".repeat(10), 15).skraceno === true);
+  provera("ocr: greške: slika koja se ne otvara je „slika”, sve ostalo „opsta”", O.greskaCitanja({ kod: "slika" }) === "slika" && O.greskaCitanja({ name: "InvalidStateError" }) === "slika" && O.greskaCitanja(new Error("x")) === "opsta" && O.greskaCitanja(null) === "opsta");
+
+  const ocr = bezKom(izvor("src/lib/ocr.js"));
+  provera("ocr: sve datoteke za čitanje se uzimaju sa našeg sajta (/ocr), nigde CDN ni spoljna adresa, a biblioteka se učitava tek na zahtev", /workerPath: \x60\$\{koren\}\/worker\.min\.js\x60/.test(ocr) && /corePath: \x60\$\{koren\}\/core\x60/.test(ocr) && /langPath: \x60\$\{koren\}\/lang\x60/.test(ocr) && /window\.location\.origin\}\/ocr/.test(ocr) && !/https?:\/\/|cdn|jsdelivr|unpkg/i.test(ocr) && /await import\("tesseract\.js"\)/.test(ocr) && !/from "tesseract\.js"/.test(ocr + bezKom(izvor("src/components/SkenerTeksta.jsx")) + bezKom(izvor("src/components/Beleske.jsx"))));
+  provera("ocr: čitač se gasi posle posla i pri prekidu (memorija), a zatvaranje dijaloga prekida čitanje", /radnik\?\.terminate\(\)/.test(ocr) && /otkazi\(\)/.test(ocr) && /posao\.current\?\.otkazi\(\)/.test(izvor("src/components/SkenerTeksta.jsx")));
+  provera("ocr: slika se ne šalje i ne čuva (nema fetch, supabase, FileReader, upload, localStorage)", !/fetch\(|supabase|FileReader|upload|localStorage|sessionStorage|toDataURL|XMLHttpRequest|sendBeacon/i.test(ocr + bezKom(izvor("src/components/SkenerTeksta.jsx")) + O.novaVelicina.toString()));
+  const sk = izvor("src/components/SkenerTeksta.jsx");
+  provera("ocr: dva izbora slike (kamera sa capture i galerija bez njega), pismo se bira, rezultat se proverava u polju pre ubacivanja", /capture="environment"/.test(sk) && (sk.match(/type="file" accept="image\/\*"/g) ?? []).length === 2 && /PISMA\.map/.test(sk) && /id="procitan-tekst"/.test(sk) && /onTekst\(rezultat\.trim\(\)\)/.test(sk));
+  const be = izvor("src/components/Beleske.jsx");
+  provera("ocr: dugme „Скенирај текст” je u obrascu (nova i izmena) samo ako uređaj to ume, a pročitano se ubacuje kroz ubaciProcitano uz granicu od 2000", /podrzanOcr\(\)/.test(be) && /onSkeniraj=\{moze \? \(\) => setSkeniranje\("nova"\) : null\}/.test(be) && /onSkeniraj=\{moze \? \(\) => setSkeniranje\(b\.id\) : null\}/.test(be) && /ubaciProcitano\(trenutni\.tekst, procitano, NAJDUZA_BELESKA\)/.test(be) && /\{onSkeniraj && \(/.test(be));
+  const plugin = izvor("scripts/vite-ocr-plugin.mjs");
+  const vite = izvor("vite.config.js");
+  provera("ocr: Vite dodatak stavlja program, tri jezgra i oba jezika u /ocr, a Service Worker ih ne ubacuje u keš pri instalaciji", ["ocr/worker.min.js", "ocr/core/tesseract-core-lstm.wasm.js", "ocr/core/tesseract-core-simd-lstm.wasm.js", "ocr/core/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/lang/srp.traineddata.gz", "ocr/lang/srp_latn.traineddata.gz"].every((x) => plugin.includes('"' + x + '"')) && /4\.0\.0_best_int/.test(plugin) && /ocrDatoteke\(\)/.test(vite) && /globIgnores: \["og\.png", "ocr\/\*\*"\]/.test(vite));
+  const paket = JSON.parse(izvor("package.json"));
+  provera("ocr: paketi su u package.json (tesseract.js i srpski podaci za ćirilicu i latinicu)", Boolean(paket.dependencies["tesseract.js"] && paket.dependencies["@tesseract.js-data/srp"] && paket.dependencies["@tesseract.js-data/srp_latn"]));
+  const ts = TT.beleske.skener;
+  provera("ocr: tekstovi skeniranja postoje (ćirilica), uz poruku za svaku grešku", ["dugme", "naslov", "uputstvo", "pismo", "slikaj", "izaberi", "priprema", "prviPut", "cita", "napredak", "rezultat", "rezultatPomoc", "ubaci", "ponovo", "otkazi", "skraceno"].every((x) => /[А-Яа-я]/.test(ts[x])) && ["prazno", "slika", "opsta"].every((x) => /[А-Яа-я]/.test(ts.greske[x])) && /[А-Яа-я]/.test(ts.pisma.cirilica) && /[А-Яа-я]/.test(ts.pisma.latinica));
+}
+
 faza("16c. Privatne beleške i citati (beleske-logika.js, beleske.js, Beleske.jsx, pravila, migracija 0036)");
 {
   const B = await import("../src/lib/beleske-logika.js");
@@ -1899,6 +1931,8 @@ faza("16c. Privatne beleške i citati (beleske-logika.js, beleske.js, Beleske.js
 
   const pravila = TT.pravila.odeljci.find((o) => o.naslov === "Шта се чува о вама");
   provera("pravila: odobrena formulacija o beleškama je u „Шта се чува о вама” i „белешке” je u prvoj stavci", pravila?.tacke.includes("Белешке и цитате које уписујете уз књигу види само ви. Библиотекари их не виде у апликацији.") && /ваша полица, утисци и оцене, белешке и цитати,/.test(pravila.tacke[0]));
+  const brisanje = TT.pravila.odeljci.find((o) => o.naslov === "Ваша права");
+  provera("pravila: cilj čitanja je u prvoj stavci o podacima, ima rečenicu o privatnosti (cilj i značke vidi samo član), a brisanje naloga pominje beleške, citate i cilj", /годишњи циљ читања/.test(pravila?.tacke[0]) && pravila.tacke.includes("Годишњи циљ читања види само ви; библиотекари га не виде у апликацији. Значке се рачунају из ваше полице и циља, не чувају се посебно и види их само ви.") && brisanje?.tacke.some((t) => /бришу се и ваша полица, утисци, белешке и цитати, циљ читања, везе, препоруке и слика/.test(t)));
   provera("beleške: tekstovi ekrana postoje (ćirilica) i svaka greška ima poruku", ["naslov", "privatno", "dodaj", "sacuvaj", "izmeni", "obrisi", "nema"].every((x) => /[А-Яа-я]/.test(TT.beleske[x])) && ["vrsta", "prazno", "predugo", "strana", "previse", "brisanje", "opste"].every((x) => /[А-Яа-я]/.test(TT.beleske.greske[x])) && TT.beleske.vrste.beleska === "Белешка" && TT.beleske.vrste.citat === "Цитат");
 
   const sql = izvor("supabase/migrations/0036_beleske.sql");
@@ -2632,7 +2666,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       provera("index.html: aplikacija je za članove, pretraživači je ne indeksiraju (noindex); spisak za objavu postoji u docs/objava.md", /<meta name="robots" content="noindex, nofollow" \/>/.test(citaj("index.html")) && /test:rls/.test(citaj("docs/objava.md")) && /ZAHTEVI_BEZ_BAZE/.test(citaj("docs/objava.md")));
       const glava = citaj("index.html");
       const ogSlika = readFileSync(new URL("../public/og.png", import.meta.url));
-      provera("pregled linka: og:title i og:description iz tekst.js, og:image je puna https adresa na public/og.png dimenzija 1200×630, a slika se ne čuva u Service Worker-u", glava.includes('property="og:title" content="%NAZIV%"') && glava.includes('property="og:description" content="%OPIS%"') && glava.includes('property="og:image" content="https://citaliste.bibliotekanegotin.org.rs/og.png"') && ogSlika.readUInt32BE(16) === 1200 && ogSlika.readUInt32BE(20) === 630 && citaj("vite.config.js").includes('replaceAll("%OPIS%", tekst.aplikacija.opis)') && citaj("vite.config.js").includes('globIgnores: ["og.png"]'));
+      provera("pregled linka: og:title i og:description iz tekst.js, og:image je puna https adresa na public/og.png dimenzija 1200×630, a slika se ne čuva u Service Worker-u", glava.includes('property="og:title" content="%NAZIV%"') && glava.includes('property="og:description" content="%OPIS%"') && glava.includes('property="og:image" content="https://citaliste.bibliotekanegotin.org.rs/og.png"') && ogSlika.readUInt32BE(16) === 1200 && ogSlika.readUInt32BE(20) === 630 && citaj("vite.config.js").includes('replaceAll("%OPIS%", tekst.aplikacija.opis)') && citaj("vite.config.js").includes('globIgnores: ["og.png", "ocr/**"]'));
       // pravila korišćenja (korak 12)
       const pr = TK.pravila;
       provera("pravila: naslov, uvod, link i najmanje šest odeljaka, svaki sa naslovom i bar dve tačke (sve je tekst)", pr.naslov === "Правила коришћења" && typeof pr.uvod === "string" && typeof pr.link === "string" && Array.isArray(pr.odeljci) && pr.odeljci.length >= 6 && pr.odeljci.every((o) => typeof o.naslov === "string" && o.tacke.length >= 2 && o.tacke.every((x) => typeof x === "string" && x.length > 20)));
