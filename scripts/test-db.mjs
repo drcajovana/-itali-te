@@ -120,7 +120,8 @@ try {
   const STRANE34 = fajlovi.filter((f) => /^0034_/.test(f));
   const CILJEVI35 = fajlovi.filter((f) => /^0035_/.test(f));
   const BELESKE36 = fajlovi.filter((f) => /^0036_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x) && !BELESKE36.includes(x))) await pusti(f);
+  const POLICA37 = fajlovi.filter((f) => /^0037_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x) && !BELESKE36.includes(x) && !POLICA37.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2357,6 +2358,90 @@ try {
   ok((await db.query("select count(*)::int n from public.beleske where knjiga_id = $1", [K3])).rows[0].n === 0, "brisanjem knjige brišu se i beleške uz nju");
 
   // ───────── opšte ─────────
+  // ───────── 0037: filter „na polici kod članova" u pregledu knjiga ─────────
+  faza("0037: Све књиге, filter „на полици код чланова” (sa / bez) u listi, spisku izdavača i spisku žanrova");
+  const M37 = await noviClan(37);
+  const M37N = await noviClan(38);
+  await db.query("update clanovi set aktivan = false where id = $1", [M37N]);
+  const k37 = async (naslov, izd, zanrovi, spojena = null) =>
+    (await db.query("insert into knjige (naslov, izdavac, zanrovi, spojena_sa_id) values ($1, $2, $3::text[], $4) returning id", [naslov, izd, zanrovi, spojena])).rows[0].id;
+  const P37A = await k37("P37 na polici", "Laguna", '{"Роман"}');
+  const P37B = await k37("P37 samo neaktivan", "Laguna", '{}');
+  await k37("P37 ničija", "Vulkan", '{"Роман"}');
+  await k37("P37 spojena", "Vulkan", '{"Роман"}', P37A);
+  await db.query("insert into polica (clan_id, knjiga_id, status) values ($1, $2, 'zelim'), ($3, $4, 'zelim'), ($3, $2, 'citam')", [M37, P37A, M37N, P37B]);
+  const politikePre37 = await otisakPolitika30();
+
+  r = await kao("authenticated", BIB, "select * from public.pregled_knjiga('P37', null, null, 'naslov', 50, 0, null, null, null, 'sa')");
+  ok(Boolean(r.greska), "PRE 0037: lista nema parametar za policu", r.greska?.message ?? r.redovi?.length);
+  r = await kao("authenticated", BIB, "select * from public.pregled_knjiga_izdavaci('P37', null, null, null, null, 'sa')");
+  ok(Boolean(r.greska), "PRE 0037: spisak izdavača nema parametar za policu", r.greska?.message ?? r.redovi?.length);
+
+  for (const f of POLICA37) await pusti(f);
+
+  ok((await otisakPolitika30()) === politikePre37, "0037: nijedna politika (RLS) nije dodata, izbrisana ni izmenjena");
+  const m37 = fs.readFileSync(path.join(MIGRACIJE, POLICA37[0]), "utf8").replace(/^\s*--.*$/gm, "");
+  ok(!/\b(create|drop|alter)\s+policy\b/i.test(m37) && !/create\s+table|add column/i.test(m37), "0037 ne piše politike, tabele ni kolone");
+  const verzije37 = (await db.query("select p.proname, count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where (n.nspname = 'public' and p.proname in ('pregled_knjiga', 'pregled_knjiga_izdavaci', 'pregled_knjiga_zanrovi', 'pregled_knjiga_zbir')) or (n.nspname = 'privatno' and p.proname = 'pregled_knjige_filter') group by 1 order by 1")).rows;
+  ok(verzije37.length === 5 && verzije37.every((v) => v.n === 1), "posle 0037 svaka od pet funkcija postoji u tačno jednoj verziji (stari potpisi su obrisani)", verzije37);
+
+  const lista37 = (polica, izd = null) => kao("authenticated", BIB, "select naslov, citaoca, ukupno from public.pregled_knjiga('P37', null, null, 'naslov', 50, 0, $1, null, null, $2)", [izd, polica]);
+  r = await lista37("sa");
+  ok(!r.greska && r.redovi.map((x) => x.naslov).join() === "P37 na polici" && r.redovi[0].citaoca === 1 && Number(r.redovi[0].ukupno) === 1, "„sa”: samo knjiga koja je na polici aktivnog člana (spojena i ona sa neaktivnim članom se ne računaju)", r.greska?.message ?? r.redovi);
+  r = await lista37("bez");
+  ok(!r.greska && r.redovi.map((x) => x.naslov).join() === "P37 ničija,P37 samo neaktivan" && r.redovi.every((x) => x.citaoca === 0), "„bez”: knjige koje niko aktivan nema na polici (broj čitalaca je 0 u svakom redu, isto kao brojač)", r.greska?.message ?? r.redovi);
+  r = await lista37(null);
+  ok(!r.greska && r.redovi.length === 3, "bez filtera police: sve tri matične knjige", r.greska?.message ?? r.redovi?.length);
+  r = await lista37("  ");
+  ok(!r.greska && r.redovi.length === 3, "prazan filter police je isto što i bez filtera", r.greska?.message ?? r.redovi?.length);
+  r = await lista37("nesto");
+  ok(r.greska?.code === "22023", "nepoznata vrednost police je greška 22023 (kao i ostali filteri)", r.greska?.message ?? r.redovi);
+  r = await lista37("sa", "laguna");
+  ok(!r.greska && r.redovi.length === 1, "polica radi zajedno sa izdavačem (Laguna + na polici: 1)", r.greska?.message ?? r.redovi);
+  r = await lista37("sa", "vulkan");
+  ok(!r.greska && r.redovi.length === 0, "Vulkan + na polici: nema knjiga", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select naslov from public.pregled_knjiga('P37', null, null, 'naslov', 50, 0, null, 'bez', null, 'bez')");
+  ok(!r.greska && r.redovi.length === 3 - 1, "polica radi zajedno sa koricom (sve P37 su bez korice: bez police 2)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select naslov from public.pregled_knjiga('P37', null, null, 'naslov', 50, 0, null, null, null)");
+  ok(!r.greska && r.redovi.length === 3, "poziv sa starim brojem parametara (bez police) i dalje radi", r.greska?.message ?? r.redovi?.length);
+
+  r = await kao("authenticated", BIB, "select kljuc, broj from public.pregled_knjiga_izdavaci('P37', null, null, null, null, 'bez')");
+  const mi37 = Object.fromEntries((r.redovi ?? []).map((x) => [x.kljuc, x.broj]));
+  ok(!r.greska && mi37.laguna === 1 && mi37.vulkan === 1 && r.redovi.length === 2, "spisak izdavača prati filter police („bez”: Laguna 1, Vulkan 1)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select kljuc, broj from public.pregled_knjiga_izdavaci('P37', null, null, null, null, 'sa')");
+  ok(!r.greska && r.redovi.length === 1 && r.redovi[0].kljuc === "laguna" && r.redovi[0].broj === 1, "spisak izdavača („sa”): samo Laguna, 1", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select kljuc from public.pregled_knjiga_izdavaci('P37')");
+  ok(!r.greska && r.redovi.length === 2, "spisak izdavača radi i sa starim brojem parametara", r.greska?.message ?? r.redovi?.length);
+
+  r = await kao("authenticated", BIB, "select kljuc, broj from public.pregled_knjiga_zanrovi('P37', null, null, null, null, 'sa')");
+  const mz37 = Object.fromEntries((r.redovi ?? []).map((x) => [x.kljuc, x.broj]));
+  ok(!r.greska && mz37["Роман"] === 1 && Object.keys(mz37).length === 1, "spisak žanrova prati filter police („sa”: roman 1)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select kljuc, broj from public.pregled_knjiga_zanrovi('P37', null, null, null, null, 'bez')");
+  const mzb37 = Object.fromEntries((r.redovi ?? []).map((x) => [x.kljuc, x.broj]));
+  ok(!r.greska && mzb37["Роман"] === 1 && mzb37.__bez__ === 1, "spisak žanrova („bez”: roman 1, bez žanra 1)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select kljuc from public.pregled_knjiga_zanrovi('P37')");
+  ok(!r.greska && r.redovi.length === 2, "spisak žanrova radi i sa starim brojem parametara", r.greska?.message ?? r.redovi?.length);
+
+  r = await kao("authenticated", UA, "select * from public.pregled_knjiga('P37', null, null, 'najnovije', 50, 0, null, null, null, 'sa')");
+  const rz37 = await kao("authenticated", UA, "select * from public.pregled_knjiga_zanrovi('P37', null, null, null, null, 'sa')");
+  const ri37 = await kao("authenticated", UA, "select * from public.pregled_knjiga_izdavaci('P37', null, null, null, null, 'sa')");
+  ok(!r.greska && r.redovi.length === 0 && !rz37.greska && rz37.redovi.length === 0 && !ri37.greska && ri37.redovi.length === 0, "običan član dobija prazno (bez greške) iz liste, spiska žanrova i spiska izdavača", [r.greska?.message, rz37.greska?.message, ri37.greska?.message]);
+  r = await kao("anon", null, "select * from public.pregled_knjiga(null, null, null, 'najnovije', 5, 0, null, null, null, 'sa')");
+  ok(nemaPrava(r), "anon ne sme da pozove listu", r.greska?.message ?? r.redovi);
+  r = await kao("anon", null, "select * from public.pregled_knjiga_zanrovi(null, null, null, null, null, 'sa')");
+  ok(nemaPrava(r), "anon ne sme da pozove spisak žanrova", r.greska?.message ?? r.redovi);
+  const kolone37 = (await db.query("select pg_get_function_result(p.oid) as t from pg_proc p where p.proname in ('pregled_knjiga', 'pregled_knjiga_zanrovi', 'pregled_knjiga_izdavaci') and p.pronamespace = 'public'::regnamespace")).rows.map((x) => x.t).join(" ");
+  ok(!/uneo_id|clan_id|nadimak|broj_kartice|sifra_poziva/.test(kolone37), "nijedna izlazna kolona ne vodi do člana", kolone37);
+  const f37 = (await db.query("select p.proname, p.prosecdef, p.proconfig, has_function_privilege('anon', p.oid, 'execute') as anon from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('pregled_knjiga', 'pregled_knjiga_izdavaci', 'pregled_knjiga_zanrovi', 'pregled_knjiga_zbir')")).rows;
+  ok(f37.length === 4 && f37.every((x) => x.prosecdef === true && (x.proconfig ?? []).some((c) => c.startsWith("search_path=")) && x.anon === false), "sve četiri javne funkcije su SECURITY DEFINER sa search_path i nedostupne anon-u", f37);
+
+  const defs37 = async () => JSON.stringify((await db.query("select proname, pg_get_functiondef(oid) as d from pg_proc where proname in ('pregled_knjiga', 'pregled_knjiga_izdavaci', 'pregled_knjiga_zanrovi', 'pregled_knjiga_zbir', 'pregled_knjige_filter') order by 1")).rows);
+  const pre37 = await defs37();
+  for (const f of POLICA37) await pusti(f);
+  ok(pre37 === (await defs37()) && (await otisakPolitika30()) === politikePre37, "0037 je idempotentna: drugo puštanje ne duplira funkcije i ne menja politike");
+  r = await lista37("sa");
+  ok(!r.greska && r.redovi.length === 1, "posle drugog puštanja filter i dalje radi", r.greska?.message ?? r.redovi?.length);
+
   faza("Opšta pravila");
   const javne = await db.query(`select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth
                                 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prokind = 'f' order by 1`);

@@ -418,6 +418,8 @@ const cir = {
     filterOdluka: "Стање",
     filterKorica: "Корица",
     korice: { bez: "Без корице", sa: "Са корицом" },
+    filterPolica: "На полици код чланова",
+    police: { sa: "На полици бар једног члана", bez: "Није ни на чијој полици" },
     bezKorice: "Без корице: {n}",
     filter: "Филтери",
     filterBroj: "Филтери ({n})",

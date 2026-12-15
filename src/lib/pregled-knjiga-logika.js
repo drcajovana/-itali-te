@@ -11,12 +11,15 @@ export const ODLUKE = ["imamo", "nabavljamo", "ne_nabavljamo", "bez"];
 export const REDOSLEDI = ["najnovije", "citaoca", "naslov"];
 // Filter po koricama (migracija 0027): „bez" = knjiga nema našu koricu (korice_url je prazan), „sa" = ima.
 export const KORICE = ["bez", "sa"];
+// Filter „na polici kod članova" (migracija 0037): „sa" = knjiga je na polici bar jednog aktivnog člana, „bez" = ni na čijoj.
+export const POLICE = ["sa", "bez"];
 // Posebna vrednost filtera po izdavaču: knjige bez izdavača (isto kao u public.pregled_knjiga, migracija 0025).
 export const BEZ_IZDAVACA = "__bez__";
 
 // Filteri iz ekrana → parametri RPC-a (prazno = bez filtera).
-export function parametriPregleda({ upit = "", izvor = "", odluka = "", izdavac = "", korica = "", zanr = "", redosled = "najnovije", pomeraj = 0 } = {}) {
+export function parametriPregleda({ upit = "", izvor = "", odluka = "", izdavac = "", korica = "", zanr = "", polica = "", redosled = "najnovije", pomeraj = 0 } = {}) {
   return {
+    p_polica: POLICE.includes(polica) ? polica : null,
     p_zanr: String(zanr ?? "").trim() || null, // tačan naziv žanra ili BEZ_ZANRA (migracija 0030)
     p_korica: KORICE.includes(korica) ? korica : null,
     p_izdavac: String(izdavac ?? "").trim() || null,
@@ -30,17 +33,18 @@ export function parametriPregleda({ upit = "", izvor = "", odluka = "", izdavac 
 }
 
 // Ključ filtera: kad se promeni, lista počinje iznova (stranice se ne mešaju).
-export const kljucFiltera = (f) => JSON.stringify([String(f.upit ?? "").trim(), f.izvor ?? "", f.odluka ?? "", f.izdavac ?? "", f.korica ?? "", f.redosled ?? "najnovije", f.zanr ?? ""]);
+export const kljucFiltera = (f) => JSON.stringify([String(f.upit ?? "").trim(), f.izvor ?? "", f.odluka ?? "", f.izdavac ?? "", f.korica ?? "", f.redosled ?? "najnovije", f.zanr ?? "", f.polica ?? ""]);
 
 // Filteri u adresi (URL parametri), da se izbor sačuva pri osvežavanju i povratku na ekran. Samo vrednosti koje nisu
 // podrazumevane se upisuju; nepoznata vrednost izvora, odluke ili redosleda u adresi se ignoriše (ne šalje se bazi).
-export const PARAMETRI_ADRESE = { upit: "q", izvor: "izvor", odluka: "odluka", izdavac: "izdavac", korica: "korica", zanr: "zanr", redosled: "redosled" };
+export const PARAMETRI_ADRESE = { upit: "q", izvor: "izvor", odluka: "odluka", izdavac: "izdavac", korica: "korica", zanr: "zanr", polica: "polica", redosled: "redosled" };
 
 export function filteriIzAdrese(params) {
   const uzmi = (k) => params?.get?.(PARAMETRI_ADRESE[k]) ?? "";
   const izvor = uzmi("izvor");
   const odluka = uzmi("odluka");
   const korica = uzmi("korica");
+  const polica = uzmi("polica");
   const redosled = uzmi("redosled");
   return {
     upit: uzmi("upit").slice(0, 100),
@@ -49,6 +53,7 @@ export function filteriIzAdrese(params) {
     izdavac: uzmi("izdavac").slice(0, 200),
     korica: KORICE.includes(korica) ? korica : "",
     zanr: uzmi("zanr").slice(0, 100),
+    polica: POLICE.includes(polica) ? polica : "",
     redosled: REDOSLEDI.includes(redosled) ? redosled : "najnovije",
   };
 }
@@ -63,6 +68,7 @@ export function filteriUAdresu(f) {
   if (f.izdavac) p.set(PARAMETRI_ADRESE.izdavac, f.izdavac);
   if (KORICE.includes(f.korica)) p.set(PARAMETRI_ADRESE.korica, f.korica);
   if (f.zanr) p.set(PARAMETRI_ADRESE.zanr, f.zanr);
+  if (POLICE.includes(f.polica)) p.set(PARAMETRI_ADRESE.polica, f.polica);
   if (REDOSLEDI.includes(f.redosled) && f.redosled !== "najnovije") p.set(PARAMETRI_ADRESE.redosled, f.redosled);
   return p;
 }

@@ -346,6 +346,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - Odluka je efektivna (isto kao izveštaj za nabavku): `u_fondu` bez odluke je „imamo". Spojeni duplikati se ne računaju u ukupno.
 - Nepoznata vrednost filtera ili redosleda je greška 22023 u bazi; klijent je ne šalje (`parametriPregleda`).
 - Filteri izvor, odluka, izdavač i redosled su padajući meniji (`select`), ne dugmad. U dijalogu je i „Постави/Замени слику” (`SlikajKoricu`, isti tok kao na stranici knjige: izvor `fotografija`).
+- **Filter „На полици код чланова”** (migracija 0037, `p_polica`: `sa` = knjiga je na polici bar jednog AKTIVNOG člana, `bez` = ni na čijoj; isti uslov kao brojač „Читалаца на полици”) je u zajedničkom filteru, pa ga prate lista, spisak izdavača i spisak žanrova. Daje samo da/ne po knjizi, nikad ko je knjigu stavio; ne dodavati spisak članova uz filter.
 - **Kartica knjige** je dugme koje otvara dijalog (`KnjigaDijalog`) sa podacima; Измени i Обриши su samo tamo (ne na kartici), pa sve kartice ostaju iste veličine.
 - **Izmena i brisanje** (`src/lib/knjige-admin.js`): izmena samo naslova, autora, izdavača, godine i ISBN-a kroz `urediPotvrdu`; sme bibliotekar (RLS `knjige_update_bibliotekar`).
   Brisanje je **samo administrator** (RLS `knjige_delete_admin`; dugme se bibliotekaru ne nudi) i odnosi stavke na policama, utiske i preporuke (on delete cascade), pa ga ekran traži

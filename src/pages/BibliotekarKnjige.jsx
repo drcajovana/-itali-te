@@ -12,7 +12,7 @@ import { ukloniKoricu } from "../lib/knjige.js";
 import { postaviOdluku } from "../lib/nabavka.js";
 import { datumIzVremena } from "../lib/osoblje-logika.js";
 import { formatDatum } from "../lib/polica-logika.js";
-import { IZVORI, KORICE, ODLUKE, REDOSLEDI, filteriIzAdrese, filteriUAdresu, grupeZbira, imaJos, kljucFiltera, kljucGreskeIzmene, mozeDaBrise, opcijeIzdavaca, opcijeZanrova, poljaIzmene } from "../lib/pregled-knjiga-logika.js";
+import { IZVORI, KORICE, ODLUKE, POLICE, REDOSLEDI, filteriIzAdrese, filteriUAdresu, grupeZbira, imaJos, kljucFiltera, kljucGreskeIzmene, mozeDaBrise, opcijeIzdavaca, opcijeZanrova, poljaIzmene } from "../lib/pregled-knjiga-logika.js";
 import { ucitajIzdavace, ucitajStranuKnjiga, ucitajZanrove, ucitajZbirKnjiga } from "../lib/pregled-knjiga.js";
 import { popuni } from "../lib/prijave-logika.js";
 import { stil } from "../lib/stil.js";
@@ -411,8 +411,8 @@ export default function BibliotekarKnjige() {
   // Filteri žive u adresi (?q=&izvor=&odluka=&izdavac=&redosled=), pa se izbor čuva pri osvežavanju i povratku na ekran.
   // Svaka promena filtera menja adresu bez novog zapisa u istoriji, a lista počinje iznova od prve strane (ključ filtera).
   const [params, setParams] = useSearchParams();
-  const { upit: trazi, izvor, odluka, izdavac, korica, zanr, redosled } = filteriIzAdrese(params);
-  const postavi = (izmena) => setParams(filteriUAdresu({ upit: trazi, izvor, odluka, izdavac, korica, zanr, redosled, ...izmena }), { replace: true });
+  const { upit: trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled } = filteriIzAdrese(params);
+  const postavi = (izmena) => setParams(filteriUAdresu({ upit: trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled, ...izmena }), { replace: true });
   // Polje za pretragu ima svoj tekst; u adresu ide tek kad se kucanje zaustavi.
   const [upit, setUpit] = useState(trazi);
   const [izdavaci, setIzdavaci] = useState({ kljuc: null, redovi: [] });
@@ -425,13 +425,13 @@ export default function BibliotekarKnjige() {
   const [osvezi, setOsvezi] = useState(0);
   const [otvorena, setOtvorena] = useState(null); // knjiga čiji su podaci otvoreni u dijalogu
   const [zbirOtvoren, setZbirOtvoren] = useState(false); // zbir je sklopljen: u naslovu piše samo ukupan broj
-  const [filteriOtvoreni, setFilteriOtvoreni] = useState(false); // šest filtera i redosled su sklopljeni dok se ne zatraže
+  const [filteriOtvoreni, setFilteriOtvoreni] = useState(false); // sedam filtera i redosled su sklopljeni dok se ne zatraže
 
   useEffect(() => {
     if (upit.trim() === trazi) return;
-    const t = setTimeout(() => setParams(filteriUAdresu({ upit, izvor, odluka, izdavac, korica, zanr, redosled }), { replace: true }), 300);
+    const t = setTimeout(() => setParams(filteriUAdresu({ upit, izvor, odluka, izdavac, korica, zanr, polica, redosled }), { replace: true }), 300);
     return () => clearTimeout(t);
-  }, [upit, trazi, izvor, odluka, izdavac, korica, zanr, redosled, setParams]);
+  }, [upit, trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled, setParams]);
 
   useEffect(() => {
     let otkazano = false;
@@ -446,13 +446,13 @@ export default function BibliotekarKnjige() {
     };
   }, [osvezi]);
 
-  const filteri = { upit: trazi, izvor, odluka, izdavac, korica, zanr, redosled };
+  const filteri = { upit: trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled };
   const kljuc = kljucFiltera(filteri);
 
   useEffect(() => {
     let otkazano = false;
-    const k = kljucFiltera({ upit: trazi, izvor, odluka, izdavac, korica, zanr, redosled });
-    ucitajStranuKnjiga({ upit: trazi, izvor, odluka, izdavac, korica, zanr, redosled })
+    const k = kljucFiltera({ upit: trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled });
+    ucitajStranuKnjiga({ upit: trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled })
       .then(({ redovi, ukupno }) => !otkazano && setLista({ kljuc: k, redovi, ukupno, greska: false }))
       .catch((e) => {
         console.error("lista knjiga:", e?.code ?? e?.message);
@@ -461,13 +461,13 @@ export default function BibliotekarKnjige() {
     return () => {
       otkazano = true;
     };
-  }, [trazi, izvor, odluka, izdavac, korica, zanr, redosled]);
+  }, [trazi, izvor, odluka, izdavac, korica, zanr, polica, redosled]);
 
   // Spisak izdavača prati pretragu, izvor, odluku, koricu i žanr (ne i izabranog izdavača), pa brojevi odgovaraju onome što bi se dobilo.
   useEffect(() => {
     let otkazano = false;
-    const k = JSON.stringify([trazi, izvor, odluka, korica, zanr]);
-    ucitajIzdavace({ upit: trazi, izvor, odluka, korica, zanr })
+    const k = JSON.stringify([trazi, izvor, odluka, korica, zanr, polica]);
+    ucitajIzdavace({ upit: trazi, izvor, odluka, korica, zanr, polica })
       .then((redovi) => !otkazano && setIzdavaci({ kljuc: k, redovi }))
       .catch((e) => {
         console.error("izdavači:", e?.code ?? e?.message);
@@ -476,13 +476,13 @@ export default function BibliotekarKnjige() {
     return () => {
       otkazano = true;
     };
-  }, [trazi, izvor, odluka, korica, zanr, osvezi]);
+  }, [trazi, izvor, odluka, korica, zanr, polica, osvezi]);
 
   // Spisak žanrova prati pretragu, izvor, odluku, koricu i izdavača (ne i izabrani žanr), isto kao spisak izdavača.
   useEffect(() => {
     let otkazano = false;
-    const k = JSON.stringify([trazi, izvor, odluka, korica, izdavac]);
-    ucitajZanrove({ upit: trazi, izvor, odluka, korica, izdavac })
+    const k = JSON.stringify([trazi, izvor, odluka, korica, izdavac, polica]);
+    ucitajZanrove({ upit: trazi, izvor, odluka, korica, izdavac, polica })
       .then((redovi) => !otkazano && setZanrovi({ kljuc: k, redovi }))
       .catch((e) => {
         console.error("žanrovi:", e?.code ?? e?.message);
@@ -491,7 +491,7 @@ export default function BibliotekarKnjige() {
     return () => {
       otkazano = true;
     };
-  }, [trazi, izvor, odluka, korica, izdavac, osvezi]);
+  }, [trazi, izvor, odluka, korica, izdavac, polica, osvezi]);
 
   async function ucitajJos() {
     if (jos) return;
@@ -521,8 +521,8 @@ export default function BibliotekarKnjige() {
   const opcijeIzd = opcijeIzdavaca(izdavaci.redovi, izdavac, T.izdavac);
   const opcijeZan = opcijeZanrova(zanrovi.redovi, zanr, T.zanr);
   // koliko izbora (pored pretrage) nije podrazumevano: piše uz „Филтери", da se vidi i kad su sklopljeni
-  const brojIzbora = [izdavac, zanr, izvor, odluka, korica].filter(Boolean).length + (redosled !== "najnovije" ? 1 : 0);
-  const ponisti = () => postavi({ izvor: "", odluka: "", izdavac: "", korica: "", zanr: "", redosled: "najnovije" });
+  const brojIzbora = [izdavac, zanr, izvor, odluka, korica, polica].filter(Boolean).length + (redosled !== "najnovije" ? 1 : 0);
+  const ponisti = () => postavi({ izvor: "", odluka: "", izdavac: "", korica: "", zanr: "", polica: "", redosled: "najnovije" });
 
   return (
     <>
@@ -642,6 +642,20 @@ export default function BibliotekarKnjige() {
                 {KORICE.map((v) => (
                   <option key={v} value={v}>
                     {T.korice[v]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="pregled-polica" className="text-sm font-medium text-mastilo-2">
+                {T.filterPolica}
+              </label>
+              <select id="pregled-polica" value={polica} onChange={(e) => postavi({ polica: e.target.value })} className={`${stil.polje} mt-1.5`}>
+                <option value="">{T.sve}</option>
+                {POLICE.map((v) => (
+                  <option key={v} value={v}>
+                    {T.police[v]}
                   </option>
                 ))}
               </select>
