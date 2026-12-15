@@ -119,7 +119,8 @@ try {
   const REDOSLED33 = fajlovi.filter((f) => /^0033_/.test(f));
   const STRANE34 = fajlovi.filter((f) => /^0034_/.test(f));
   const CILJEVI35 = fajlovi.filter((f) => /^0035_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x))) await pusti(f);
+  const BELESKE36 = fajlovi.filter((f) => /^0036_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x) && !BELESKE36.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2280,6 +2281,80 @@ try {
   await db.query("update public.clanovi set aktivan = true where id = $1", [UA]);
   r = await kao("authenticated", UA, "delete from public.ciljevi where godina = 2027 returning godina");
   ok(!r.greska && r.redovi.length === 1, "aktivan član briše svoj cilj", r.greska?.message ?? r.redovi);
+
+  // ───────── 0036: privatne beleške i citati ─────────
+  faza("0036: privatne beleške i citati (public.beleske): vidi i menja samo vlasnik, bibliotekar ne vidi, granice, najviše 100 po knjizi");
+  const imenaPre36 = await politikeImena();
+  for (const f of BELESKE36) await pusti(f);
+  for (const f of BELESKE36) await pusti(f); // idempotentna
+  const imenaPosle36 = await politikeImena();
+  ok(JSON.stringify(imenaPosle36.filter((n) => !imenaPre36.includes(n))) === JSON.stringify(["beleske.beleske_svoje"]) && imenaPre36.every((n) => imenaPosle36.includes(n)), "0036: dodata je tačno jedna politika (beleske_svoje), nijedna stara nije izbrisana (i posle drugog puštanja)", imenaPosle36.filter((n) => !imenaPre36.includes(n)));
+  ok((await db.query("select relrowsecurity from pg_class where oid = 'public.beleske'::regclass")).rows[0].relrowsecurity === true, "0036: RLS je uključen na beleske");
+  ok(JSON.stringify((await db.query("select confdeltype from pg_constraint where conrelid = 'public.beleske'::regclass and contype = 'f' order by conkey")).rows.map((x) => x.confdeltype)) === JSON.stringify(["c", "c"]), "0036: beleška se briše i sa članom i sa knjigom (on delete cascade)");
+
+  r = await kao("authenticated", UA, "insert into public.beleske (clan_id, knjiga_id, vrsta, tekst, strana) values ($1, $2, 'citat', 'Prva rečenica.', 57) returning id, vrsta, strana, kreirano, izmenjeno", [UA, K1]);
+  ok(!r.greska && r.redovi.length === 1 && r.redovi[0].vrsta === "citat" && r.redovi[0].strana === 57, "član piše svoj citat uz knjigu", r.greska?.message ?? r.redovi);
+  const bel1 = r.redovi?.[0]?.id;
+  const izmenjenoPre36 = r.redovi?.[0]?.izmenjeno;
+  r = await kao("authenticated", UA, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'Druga, bez strane.') returning vrsta, strana", [UA, K1]);
+  ok(!r.greska && r.redovi[0]?.vrsta === "beleska" && r.redovi[0]?.strana === null, "podrazumevana vrsta je beleška, strana je neobavezna, a uz istu knjigu može više redova", r.greska?.message ?? r.redovi);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  r = await kao("authenticated", UA, "update public.beleske set tekst = 'Izmenjeno.' where id = $1 returning tekst, izmenjeno", [bel1]);
+  ok(!r.greska && r.redovi[0]?.tekst === "Izmenjeno." && new Date(r.redovi[0].izmenjeno) > new Date(izmenjenoPre36), "izmena beleške menja tekst i vreme izmene", r.greska?.message ?? r.redovi);
+
+  for (const [naziv, tekstB, strana, vrsta, dobro] of [
+    ["prazan tekst", "", null, "beleska", false],
+    ["samo razmaci", "   ", null, "beleska", false],
+    ["2000 znakova", "x".repeat(2000), null, "beleska", true],
+    ["2001 znak", "x".repeat(2001), null, "beleska", false],
+    ["strana 0", "a", 0, "citat", false],
+    ["strana 99999", "a", 99999, "citat", true],
+    ["strana 100000", "a", 100000, "citat", false],
+    ["nepoznata vrsta", "a", null, "tajna", false],
+  ]) {
+    r = await kao("authenticated", UA, "insert into public.beleske (clan_id, knjiga_id, vrsta, tekst, strana) values ($1, $2, $3, $4, $5) returning id", [UA, K1, vrsta, tekstB, strana]);
+    ok(dobro ? !r.greska && r.redovi.length === 1 : Boolean(r.greska), "beleška (" + naziv + "): " + (dobro ? "prolazi" : "odbija baza"), r.greska?.message ?? r.redovi);
+  }
+
+  r = await kao("authenticated", UB, "select * from public.beleske");
+  ok(!r.greska && r.redovi.length === 0, "drugi član (čak i povezan) ne vidi tuđe beleške", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select * from public.beleske");
+  ok(!r.greska && r.redovi.length === 0, "ni bibliotekar ne vidi tuđe beleške", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "update public.beleske set tekst = 'tuđe' where id = $1 returning id", [bel1]);
+  ok(!r.greska && r.redovi.length === 0, "tuđa beleška ne može da se izmeni (0 redova)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "delete from public.beleske where id = $1 returning id", [bel1]);
+  ok(!r.greska && r.redovi.length === 0, "ni bibliotekar ne može da obriše tuđu belešku (0 redova)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'u tuđe ime') returning id", [UA, K1]);
+  ok(Boolean(r.greska), "ne može da se upiše beleška u tuđe ime", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'u tuđe ime') returning id", [UA, K1]);
+  ok(Boolean(r.greska), "ni bibliotekar ne upisuje belešku u tuđe ime", r.greska?.message ?? r.redovi);
+  r = await kao("anon", null, "select * from public.beleske");
+  ok(nemaPrava(r), "anon nema pristup beleškama", r.greska?.message ?? r.redovi);
+
+  // najviše 100 po članu i knjizi; druga knjiga i drugi član se ne računaju
+  await db.query("delete from public.beleske where clan_id = $1", [UB]);
+  for (let i = 0; i < 100; i++) await db.query("insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, $3)", [UB, K1, "b" + i]);
+  r = await kao("authenticated", UB, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'sto prva') returning id", [UB, K1]);
+  ok(Boolean(r.greska) && /beleske_previse/.test(r.greska.message), "sto prva beleška uz istu knjigu se odbija (beleske_previse)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'druga knjiga') returning id", [UB, K2]);
+  ok(!r.greska && r.redovi.length === 1, "ograničenje je po knjizi: uz drugu knjigu može", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "select count(*)::int n from public.beleske where knjiga_id = $1", [K1]);
+  ok(!r.greska && r.redovi[0].n < 100, "ograničenje jednog člana ne smeta drugom", r.greska?.message ?? r.redovi);
+
+  await db.query("update public.clanovi set aktivan = false where id = $1", [UA]);
+  r = await kao("authenticated", UA, "select id from public.beleske where id = $1", [bel1]);
+  ok(!r.greska && r.redovi.length === 1, "neaktivan član i dalje čita svoje beleške", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'neaktivan') returning id", [UA, K1]);
+  ok(Boolean(r.greska), "neaktivan član ne piše nove beleške", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "update public.beleske set tekst = 'neaktivan' where id = $1 returning id", [bel1]);
+  ok(Boolean(r.greska) || r.redovi.length === 0, "neaktivan član ne menja beleške", r.greska?.message ?? r.redovi);
+  await db.query("update public.clanovi set aktivan = true where id = $1", [UA]);
+  r = await kao("authenticated", UA, "delete from public.beleske where id = $1 returning id", [bel1]);
+  ok(!r.greska && r.redovi.length === 1, "aktivan član briše svoju belešku", r.greska?.message ?? r.redovi);
+
+  await db.query("insert into public.beleske (clan_id, knjiga_id, tekst) values ($1, $2, 'ide sa knjigom')", [UC, K3]);
+  await db.query("delete from public.knjige where id = $1", [K3]);
+  ok((await db.query("select count(*)::int n from public.beleske where knjiga_id = $1", [K3])).rows[0].n === 0, "brisanjem knjige brišu se i beleške uz nju");
 
   // ───────── opšte ─────────
   faza("Opšta pravila");

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Beleske from "../components/Beleske.jsx";
 import DugmeNazad from "../components/DugmeNazad.jsx";
 import Korica from "../components/Korica.jsx";
 import PreporuciCitaocu from "../components/PreporuciCitaocu.jsx";
@@ -150,6 +151,9 @@ function KnjigaSadrzaj({ id }) {
 
       {/* korice se menjaju samo u kartici Biblioteka (Све књиге i unos), ne na stranici knjige */}
       <StanjePolice knjiga={knjiga} />
+
+      {/* privatne beleške i citati: vidi ih samo član (migracija 0036) */}
+      <Beleske knjigaId={knjiga.id} />
 
       <Utisci knjigaId={knjiga.id} naPromenjeno={() => setOsveziOcenu((n) => n + 1)}>
         {/* Preporuči čitaocu: povezani čitaoci (nadimci iz pogleda moje_veze), preporuka ide u tabelu preporuke */}

@@ -286,6 +286,14 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   Prihvata se samo ISBN (978/979, ispravna kontrolna cifra, ne 9790): `isbnIzKoda` u `src/lib/skener-logika.js`. Kamera se gasi pri zatvaranju dijaloga.
 - `vercel.json`: `Permissions-Policy` dozvoljava `camera=(self)`, mikrofon i lokacija ostaju zabranjeni. Prava kamera je probana samo lažnim detektorom, ne na telefonu.
 
+## Privatne beleške i citati (migracija 0036, stranica knjige)
+
+- Na `/knjiga/:id`, ispod police: „Моје белешке” (`Beleske.jsx`; logika `src/lib/beleske-logika.js`, upiti `src/lib/beleske.js`; tekst u `tekst.beleske`). Više redova po članu i knjizi,
+  vrsta „beleska” ili „citat”, neobavezna strana, tekst do 2000 znakova, najviše 100 po članu i knjizi (okidač `privatno.ogranici_beleske`).
+- **Vidi i menja ih samo član** (politika `beleske_svoje`; nema politike za bibliotekara ni za povezane, nema pogleda koji ih prikazuje). Ne dodavati ih u bibliotekarske ekrane,
+  izveštaje ni izvoze. Tekst pravila (odobrila vlasnica): „Белешке и цитате које уписујете уз књигу види само ви. Библиотекари их не виде у апликацији.” Ne menjati bez nje.
+- Tekst beleške ne ide nigde osim u našu bazu (nikakvi spoljni servisi, ni AI). Briše se sa članom i sa knjigom.
+
 ## Nabavka (/bibliotekar/nabavka)
 
 - **Izveštaj je samo agregat.** Čita se isključivo pogled `izvestaj_za_nabavku` (nad `privatno.izvestaj_nabavke()`,

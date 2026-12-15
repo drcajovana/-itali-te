@@ -1876,6 +1876,37 @@ faza("16a. Skeniranje bar-koda (skener-logika.js, skener.js, SkenerKoda.jsx, Pre
   provera("skener: vercel.json dozvoljava kameru samo ovoj stranici (camera=(self)), mikrofon i lokacija ostaju zabranjeni", /"camera=\(self\), microphone=\(\), geolocation=\(\)"/.test(izvor("vercel.json")));
 }
 
+faza("16c. Privatne beleške i citati (beleske-logika.js, beleske.js, Beleske.jsx, pravila, migracija 0036)");
+{
+  const B = await import("../src/lib/beleske-logika.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const bezKom = (t) => t.replace(/\/\/.*$/gm, "");
+
+  provera("beleške: strana je neobavezna (prazno je null), inače ceo broj od 1 do 99999", [["", null, true], ["  ", null, true], [null, null, true], ["57", 57, true], [" 7 ", 7, true], ["99999", 99999, true], ["0", null, false], ["100000", null, false], ["-3", null, false], ["2.5", null, false], ["12a", null, false], ["1e2", null, false]].every(([u, strana, ok]) => { const r = B.uredjenaStrana(u); return r.ok === ok && r.strana === strana; }));
+  const dobra = B.uredjenaBeleska({ vrsta: "citat", tekst: "  Rečenica.  ", strana: "57" });
+  provera("beleške: ispravna beleška se sređuje (tekst bez razmaka sa krajeva, strana kao broj)", JSON.stringify(dobra) === JSON.stringify({ vrednost: { vrsta: "citat", tekst: "Rečenica.", strana: 57 } }), dobra);
+  provera("beleške: prazan tekst, predugačak tekst, nepoznata vrsta i loša strana daju grešku sa ključem", B.uredjenaBeleska({ vrsta: "beleska", tekst: "   ", strana: "" }).greska === "prazno" && B.uredjenaBeleska({ vrsta: "beleska", tekst: "x".repeat(2001), strana: "" }).greska === "predugo" && B.uredjenaBeleska({ vrsta: "beleska", tekst: "x".repeat(2000), strana: "" }).vrednost?.strana === null && B.uredjenaBeleska({ vrsta: "tajna", tekst: "a", strana: "" }).greska === "vrsta" && B.uredjenaBeleska({ vrsta: "citat", tekst: "a", strana: "abc" }).greska === "strana");
+  provera("beleške: obrazac iz postojeće beleške i prazan obrazac", JSON.stringify(B.formaBeleske({ vrsta: "citat", tekst: "T", strana: 5 })) === JSON.stringify({ vrsta: "citat", tekst: "T", strana: "5" }) && JSON.stringify(B.formaBeleske(null)) === JSON.stringify({ vrsta: "beleska", tekst: "", strana: "" }));
+  provera("beleške: najnovija je prva, pri istom vremenu stabilno po id-u", JSON.stringify(B.poredjaneBeleske([{ id: "a", kreirano: "2026-01-01" }, { id: "c", kreirano: "2026-03-01" }, { id: "b", kreirano: "2026-02-01" }, { id: "d", kreirano: "2026-03-01" }]).map((x) => x.id)) === JSON.stringify(["d", "c", "b", "a"]));
+  provera("beleške: greška baze za više od 100 beleški je „previse”, ostalo „opste”", B.greskaBeleske({ message: "beleske_previse" }) === "previse" && B.greskaBeleske({ message: "x" }) === "opste" && B.greskaBeleske(null) === "opste");
+
+  const ekran = bezKom(izvor("src/components/Beleske.jsx"));
+  const podaci = bezKom(izvor("src/lib/beleske.js"));
+  provera("beleške: ekran je na stranici knjige, svaki upit ide po clan_id vlasnika, a upis ide kroz uredjenaBeleska", /<Beleske knjigaId=\{knjiga\.id\} \/>/.test(izvor("src/pages/Knjiga.jsx")) && /\.eq\("clan_id", clanId\)/.test(podaci) && /uredjenaBeleska\(nova\)/.test(ekran) && /uredjenaBeleska\(izmena\)/.test(ekran));
+  provera("beleške: izmena i brisanje idu po id-u (RLS drži samo vlasnika), brisanje traži potvrdu", /\.update\(vrednost\)\.eq\("id", id\)/.test(podaci) && /\.delete\(\)\.eq\("id", id\)/.test(podaci) && /obrisiPitanje/.test(ekran) && /onClick=\{\(\) => obrisi\(b\.id\)\}/.test(ekran));
+  provera("beleške: tekst beleške se ne šalje nigde osim u našu bazu (nema fetch, nema spoljnih servisa) i ne pojavljuje se u bibliotekarskim ekranima", !/fetch\(|XMLHttpRequest|sendBeacon/.test(ekran + podaci) && !/lib\/beleske|components\/Beleske/.test(["src/pages/BibliotekarClanovi.jsx", "src/pages/BibliotekarKnjige.jsx", "src/pages/BibliotekarNabavka.jsx", "src/pages/BibliotekarPocetna.jsx", "src/pages/BibliotekarPrijave.jsx", "src/pages/BibliotekarUnos.jsx", "src/pages/BibliotekarUtisak.jsx", "src/pages/CitalacProfil.jsx", "src/pages/Citaoci.jsx"].map(izvor).join("\n")));
+
+  const pravila = TT.pravila.odeljci.find((o) => o.naslov === "Шта се чува о вама");
+  provera("pravila: odobrena formulacija o beleškama je u „Шта се чува о вама” i „белешке” je u prvoj stavci", pravila?.tacke.includes("Белешке и цитате које уписујете уз књигу види само ви. Библиотекари их не виде у апликацији.") && /ваша полица, утисци и оцене, белешке и цитати,/.test(pravila.tacke[0]));
+  provera("beleške: tekstovi ekrana postoje (ćirilica) i svaka greška ima poruku", ["naslov", "privatno", "dodaj", "sacuvaj", "izmeni", "obrisi", "nema"].every((x) => /[А-Яа-я]/.test(TT.beleske[x])) && ["vrsta", "prazno", "predugo", "strana", "previse", "brisanje", "opste"].every((x) => /[А-Яа-я]/.test(TT.beleske.greske[x])) && TT.beleske.vrste.beleska === "Белешка" && TT.beleske.vrste.citat === "Цитат");
+
+  const sql = izvor("supabase/migrations/0036_beleske.sql");
+  const sqlBezKom = sql.replace(/--.*$/gm, "").replace(/comment on table[^;]*;/g, "");
+  provera("0036: jedna politika (beleske_svoje) samo za vlasnika, RLS uključen, bez ijedne politike za bibliotekara, bez pogleda koji prikazuje beleške", (sqlBezKom.match(/create policy/g) ?? []).length === 1 && /create policy beleske_svoje on public\.beleske\s+for all to authenticated\s+using \(clan_id = auth\.uid\(\)\)\s+with check \(clan_id = auth\.uid\(\) and privatno\.aktivan_clan\(\)\)/.test(sqlBezKom) && /enable row level security/.test(sqlBezKom) && !/jeste_bibliotekar|bibliotekar|create (or replace )?view/i.test(sqlBezKom));
+  provera("0036: idempotentna (if not exists, drop ... if exists, create or replace), prava samo za authenticated, granice teksta i strane, najviše 100 po knjizi, notify pgrst", /create table if not exists public\.beleske/.test(sqlBezKom) && /drop policy if exists beleske_svoje/.test(sqlBezKom) && /drop trigger if exists beleske_izmenjeno_bu/.test(sqlBezKom) && /create or replace function privatno\.ogranici_beleske/.test(sqlBezKom) && /revoke all on public\.beleske from anon, authenticated/.test(sqlBezKom) && /grant select, insert, update, delete on public\.beleske to authenticated/.test(sqlBezKom) && /between 1 and 2000/.test(sqlBezKom) && /between 1 and 99999/.test(sqlBezKom) && />= 100/.test(sqlBezKom) && /notify pgrst, 'reload schema'/.test(sqlBezKom));
+}
+
 faza("16b. Čitalačka godina i značke (godina-logika.js, godina.js, profil, tekst, migracija 0035)");
 {
   const G = await import("../src/lib/godina-logika.js");
