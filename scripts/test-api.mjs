@@ -1855,6 +1855,78 @@ faza("16. Polica, stranica knjige i utisci (polica-logika.js, izgled i tekst)");
   }
 }
 
+faza("16b. Čitalačka godina i značke (godina-logika.js, godina.js, profil, tekst, migracija 0035)");
+{
+  const G = await import("../src/lib/godina-logika.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const knj = (id, naslov, zanrovi = [], autor = null) => ({ id, naslov, autor, zanrovi });
+  const red = (kraj, strana, k) => ({ status: "procitano", datum_kraja: kraj, ukupno_strana: strana, knjiga: k });
+  const redovi = [
+    red("2026-02-10", 300, knj("a", "Књига А", ["Роман", "Историја"], "Аутор А")),
+    red("2026-05-01", 200, knj("b", "Књига Б", ["роман"])),
+    red("2026-12-01", null, knj("c", "Књига Ц", ["Поезија"])),
+    red("2025-12-31", 100, knj("d", "Књига Д", ["Роман"])),
+    red(null, 50, knj("e", "Књига Е", [])),
+    { status: "zelim", datum_kraja: null, ukupno_strana: 400, knjiga: knj("f", "Књига Ф", ["Роман"]) },
+  ];
+  const ocene = new Map([["a", 8], ["b", 10], ["c", 10], ["d", 9]]);
+
+  provera("godina: godinaDatuma čita samo pun datum (YYYY-MM-DD)", G.godinaDatuma("2026-02-10") === 2026 && G.godinaDatuma("2026") === null && G.godinaDatuma(null) === null && G.godinaDatuma("10.2.2026.") === null);
+  provera("cilj: uredjenCilj prima ceo broj od 1 do 365 (razmaci sa krajeva se skidaju), ostalo je null", [["12", 12], [" 7 ", 7], ["365", 365], ["1", 1], ["0", null], ["366", null], ["", null], ["1e2", null], ["-3", null], ["2.5", null], [null, null], ["1000", null]].every(([ulaz, izlaz]) => G.uredjenCilj(ulaz) === izlaz));
+  provera("godina: u godinu se računaju knjige završene te godine; pročitana bez datuma i knjiga sa liste želja se ne računaju", G.procitaneUGodini(redovi, 2026).length === 3 && G.procitaneUGodini(redovi, 2025).length === 1 && G.procitaneUGodini(redovi, 2024).length === 0);
+  provera("godina: ponuđene godine su najnovija prva: tekuća uvek, pa svaka sa pročitanom knjigom ili ciljem", JSON.stringify(G.godineSaPodacima(redovi, [{ godina: 2024, broj: 5 }], 2026)) === "[2026,2025,2024]" && JSON.stringify(G.godineSaPodacima([], [], 2026)) === "[2026]" && JSON.stringify(G.godineSaPodacima(redovi, [], 2027)) === "[2027,2026,2025]");
+
+  const p26 = G.pregledGodine(redovi, ocene, 2026);
+  provera("godina: pregled 2026. ima 3 knjige, 500 strana (najmanje, jer jednoj knjizi broj strana nedostaje)", p26.knjiga === 3 && p26.strane?.zbir === 500 && p26.strane?.nepotpuno === true, p26);
+  provera("godina: omiljeni žanr je najčešći, a „Роман” i „роман” su isti žanr", p26.zanr === "Роман", p26.zanr);
+  provera("godina: najbolje ocenjena je najviša ocena, a pri istoj oceni knjiga završena kasnije", p26.najbolja?.naslov === "Књига Ц" && p26.najbolja?.ocena === 10, p26.najbolja);
+  const p25 = G.pregledGodine(redovi, ocene, 2025);
+  provera("godina: kad svim knjigama broj strana postoji, nije „najmanje”; autor se prenosi", p25.knjiga === 1 && p25.strane?.zbir === 100 && p25.strane?.nepotpuno === false && p25.najbolja?.ocena === 9 && G.pregledGodine(redovi, ocene, 2026).najbolja.autor === null);
+  const prazno = G.pregledGodine([], new Map(), 2026);
+  provera("godina: bez knjiga nema ni strana, ni žanra, ni najbolje knjige", prazno.knjiga === 0 && prazno.strane === null && prazno.zanr === null && prazno.najbolja === null);
+  provera("godina: bez ijednog broja strana pločica sa stranama se ne prikazuje (strane je null)", G.pregledGodine([red("2026-01-01", null, knj("x", "X"))], new Map(), 2026).strane === null);
+  provera("godina: pri istom broju knjiga žanr se bira po abecedi; bez ocene nema najbolje knjige", (() => {
+    const r = G.pregledGodine([red("2026-01-01", 10, knj("x", "X", ["Б"])), red("2026-01-02", 10, knj("y", "Y", ["А"]))], new Map(), 2026);
+    return r.zanr === "А" && r.najbolja === null;
+  })());
+  provera("godina: procenat cilja je zaokružen naniže i ne prelazi 100; bez cilja je 0", G.procenatCilja(9, 12) === 75 && G.procenatCilja(1, 3) === 33 && G.procenatCilja(13, 12) === 100 && G.procenatCilja(0, 12) === 0 && G.procenatCilja(5, 0) === 0);
+  provera("godina: broj strana ima tačku za hiljade („2.140”)", G.brojSaTackom(2140) === "2.140" && G.brojSaTackom(999) === "999" && G.brojSaTackom(1234567) === "1.234.567" && G.brojSaTackom(0) === "0");
+
+  const z = Object.fromEntries(G.znacke(redovi, [{ godina: 2026, broj: 3 }]).map((x) => [x.kljuc, x]));
+  provera("značke: 5 pročitanih knjiga daje „prva” i „pet”; „deset” fali 5, „dvadesetPet” fali 20", z.prva.stekla && z.pet.stekla && !z.deset.stekla && z.deset.fali === 5 && !z.dvadesetPet.stekla && z.dvadesetPet.fali === 20, z);
+  provera("značke: tri različita žanra (veliko i malo slovo se ne razlikuju; lista želja se ne broji)", z.zanrovi.stekla && z.zanrovi.trenutno === 3, z.zanrovi);
+  provera("značke: „cilj” je stečena kad je u nekoj godini pročitano bar toliko koliko je cilj; inače nije", z.cilj.stekla === true && G.znacke(redovi, [{ godina: 2026, broj: 4 }]).find((x) => x.kljuc === "cilj").stekla === false && G.znacke(redovi, []).find((x) => x.kljuc === "cilj").stekla === false);
+  provera("značke: bez knjiga nijedna nije stečena; sa 4 knjige „pet” fali 1", G.znacke([], []).every((x) => !x.stekla) && G.znacke(redovi.slice(0, 4), []).find((x) => x.kljuc === "pet").fali === 1);
+  provera("značke: svaka ima naziv i opis u tekstu, i ništa viška", G.ZNACKE.every((x) => TT.citalackaGodina.znacke.nazivi[x.kljuc] && TT.citalackaGodina.znacke.opisi[x.kljuc]) && Object.keys(TT.citalackaGodina.znacke.nazivi).length === G.ZNACKE.length && Object.keys(TT.citalackaGodina.znacke.opisi).length === G.ZNACKE.length);
+
+  // upiti: samo moje, i cilj se upisuje jednim upsert-om po (član, godina)
+  const kodG = izvor("src/lib/godina.js");
+  provera("godina.js: sva tri upita traže samo moje redove (clan_id), cilj je upsert po clan_id,godina", (kodG.match(/\.eq\("clan_id", clanId\)/g) ?? []).length === 3 && /from\("ciljevi"\)/.test(kodG) && /onConflict: "clan_id,godina"/.test(kodG) && /\.eq\("status", "procitano"\)/.test(kodG));
+
+  // izgled i tekst
+  const kodP = izvor("src/pages/Profil.jsx");
+  provera("profil: „Моја читалачка година” i „Значке” su odmah ispod slike profila", /<SlikaProfila \/>\s*<CitalackiPregled \/>/.test(kodP));
+  const kodC = izvor("src/components/CitalackaGodina.jsx");
+  const kodZ = izvor("src/components/Znacke.jsx");
+  const kodR = izvor("src/components/CitalackiPregled.jsx");
+  provera("pregled: podaci se učitavaju jednom (ucitajPregled) i dele ih oba odeljka; greška nudi „Покушај поново”", /ucitajPregled\(clan\.id\)/.test(kodR) && /<CitalackaGodina podaci=\{podaci\}/.test(kodR) && /<Znacke podaci=\{podaci\}/.test(kodR) && /T\.ponovo/.test(kodR) && /role="alert"/.test(kodR));
+  provera("godina: cilj se postavlja samo za tekuću godinu, čuva se tek na dugme, a loš broj ne ide u bazu (uredjenCilj pre sacuvajCilj)", /godina === tekuca && \(menja \|\| cilj === null\)/.test(kodC) && /uredjenCilj\(polje\)/.test(kodC) && kodC.indexOf("uredjenCilj(polje)") < kodC.indexOf("sacuvajCilj(clan.id, godina, broj)") && /<form onSubmit=\{sacuvaj\}/.test(kodC));
+  provera("godina: kad ima više godina nude se kao čipovi (aria-pressed); traka cilja je TrakaNapretka", /stil\.cip/.test(kodC) && /aria-pressed=\{g === godina\}/.test(kodC) && /<TrakaNapretka procenat=\{procenatCilja\(/.test(kodC));
+  provera("značke: ikona za svaku, stečene zlatne (zlato-svetlo), ostale isprekidane sa „још N”; opis za čitače ekrana", G.ZNACKE.every((x) => new RegExp(`\\b${x.kljuc}:`).test(kodZ)) && /bg-zlato-svetlo text-zlato/.test(kodZ) && /border-dashed/.test(kodZ) && /T\.jos/.test(kodZ) && /sr-only/.test(kodZ));
+  provera("izgled: nove kartice koriste samo boje i oblike aplikacije (stil.karta, stil.odeljak, bordo, zlato, linija), bez novih boja", [kodC, kodZ, kodR].every((k) => !/#[0-9a-fA-F]{3,8}\b|\brgb\(|\bhsl\(/.test(k)) && /stil\.karta/.test(kodC) && /stil\.odeljak/.test(kodC) && /stil\.karta/.test(kodZ) && /stil\.odeljak/.test(kodZ));
+  const kljuceviU = (kod, ime) => [...kod.matchAll(new RegExp(`\\b${ime}\\.(\\w+)`, "g"))].map((m) => m[1]);
+  const TG = TT.citalackaGodina;
+  provera("tekst: svaki ključ koji nove komponente traže postoji u tekst.citalackaGodina", [...kljuceviU(kodC, "T"), ...kljuceviU(kodR, "T")].every((k) => k in TG) && kljuceviU(kodC, "C").every((k) => k in TG.cilj) && kljuceviU(kodZ, "T").every((k) => k in TG.znacke));
+  provera("tekst: komponente nemaju sopstvene rečenice (ćirilica ni latinica van tekst.js)", [kodC, kodZ, kodR].every((k) => !/[Ѐ-ӿ]/.test(k.replace(/\/\/.*$/gm, ""))));
+  provera("uputstvo: postoji odeljak „Читалачка година и значке”, sa korakom za cilj i objašnjenjem značaka", TT.uputstvo.odeljci.some((o) => o.naslov === "Читалачка година и значке" && o.blokovi.some((b) => b.koraci?.length) && o.blokovi.some((b) => b.podnaslov === "Значке")));
+
+  // migracija 0035
+  const sql = izvor("supabase/migrations/0035_ciljevi.sql");
+  provera("0035: tabela ciljevi ima primarni ključ (clan_id, godina), cilj od 1 do 365 i briše se sa članom", /create table if not exists public\.ciljevi/.test(sql) && /primary key \(clan_id, godina\)/.test(sql) && /check \(broj between 1 and 365\)/.test(sql) && /references public\.clanovi\(id\) on delete cascade/.test(sql));
+  provera("0035: RLS je uključen, jedna politika samo za vlasnika (bez bibliotekara i povezanih), anon nema prava", /enable row level security/.test(sql) && (sql.match(/create policy/g) ?? []).length === 1 && /clan_id = auth\.uid\(\)/.test(sql) && !/je_bibliotekar|su_povezani/.test(sql.replace(/--.*$/gm, "")) && /revoke all on public\.ciljevi from anon, authenticated/.test(sql) && /notify pgrst/.test(sql));
+}
+
 faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ograničenje");
 {
   // krajevi redova se izjednačavaju: na Windows-u Git upisuje CRLF, a provere izvornog koda traže „\n"
@@ -2521,7 +2593,7 @@ faza("15. Članovi (api/napravi-clana.js, api/resetuj-pin.js): uloge, PIN, ogran
       provera("dugme nazad je samo strelica: natpis nije vidljiv, ali ga ima čitač ekrana (aria-label), i kao veza i kao dugme; cilj za dodir 44 px", (citaj("src/components/DugmeNazad.jsx").match(/aria-label=\{natpis\}/g) ?? []).length === 2 && !/>\s*\{natpis\}\s*</.test(citaj("src/components/DugmeNazad.jsx")) && /nazad: "[^"]*\bmin-w-11\b/.test(citaj("src/lib/stil.js")));
       // uputstvo za članove u aplikaciji (/uputstvo)
       const up = TK.uputstvo;
-      provera("uputstvo: sedam odeljaka sa naslovom, opisom i blokovima, i bar šest čestih pitanja (sve je tekst)", up.odeljci.length === 7 && up.odeljci.every((o) => o.naslov && o.opis && o.blokovi.length >= 1 && o.blokovi.every((b) => b.pasus || b.koraci?.length || b.tacke?.length || b.savet)) && up.pitanja.length >= 6 && up.pitanja.every((x) => x.pitanje && x.odgovor));
+      provera("uputstvo: osam odeljaka sa naslovom, opisom i blokovima, i bar šest čestih pitanja (sve je tekst)", up.odeljci.length === 8 && up.odeljci.every((o) => o.naslov && o.opis && o.blokovi.length >= 1 && o.blokovi.every((b) => b.pasus || b.koraci?.length || b.tacke?.length || b.savet)) && up.pitanja.length >= 6 && up.pitanja.every((x) => x.pitanje && x.odgovor));
       const sviNatpisi = [];
       const skupiNatpise = (v, k) => {
         if (k === "uputstvo") return;

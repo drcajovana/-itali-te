@@ -268,6 +268,16 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 - Pregledač pre slanja iseca kvadrat 256 px (time otpadaju EXIF podaci). Drugim članovima putanja stiže samo kroz `moje_veze.slika`.
 - Brisanje naloga ne briše fajl: fasciklu u Storage-u obrisati ručno.
 
+## Čitalačka godina i značke (migracija 0035, Profil)
+
+- Na `/profil`, ispod slike: „Моја читалачка година” (`CitalackaGodina.jsx`) i „Значке” (`Znacke.jsx`); podatke jednom učitava `CitalackiPregled.jsx` (`src/lib/godina.js`),
+  a računa `src/lib/godina-logika.js` (čista logika, `test:api`). Tekst je u `tekst.citalackaGodina`, a uputstvo ima odeljak „Читалачка година и значке”.
+- Jedino što se čuva je cilj: `public.ciljevi (clan_id, godina, broj 1..365)`. **Vidi i menja ga samo član** (politika `ciljevi_svoj`; nema politike za bibliotekara
+  ni za povezane). Značke se NE čuvaju, računaju se iz police i cilja; vidi ih samo sam član. Ne dodavati rang-liste ni prikaz značaka drugim članovima.
+- Knjiga ulazi u godinu u kojoj je označena kao pročitana (`polica.datum_kraja`); pročitana bez datuma ulazi samo u značke. Strane se sabiraju samo za knjige sa
+  upisanim `ukupno_strana`, pa je pločica „Страна, најмање” dok ijednoj nedostaje. Cilj se postavlja samo za tekuću godinu; ranije godine se samo gledaju.
+- Cilj i značke nisu pomenuti u tekstu pravila (`tekst.pravila`); to ostaje odluka vlasnice.
+
 ## Nabavka (/bibliotekar/nabavka)
 
 - **Izveštaj je samo agregat.** Čita se isključivo pogled `izvestaj_za_nabavku` (nad `privatno.izvestaj_nabavke()`,

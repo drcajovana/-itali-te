@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CitalackiPregled from "../components/CitalackiPregled.jsx";
 import DugmeDokumenta from "../components/DugmeDokumenta.jsx";
 import KarticaInstalacije from "../components/KarticaInstalacije.jsx";
 import SlikaProfila from "../components/SlikaProfila.jsx";
@@ -54,6 +55,8 @@ export default function Profil() {
       <h1 className={`${stil.naslov} pt-2`}>{tekst.profil.naslov}</h1>
 
       <SlikaProfila />
+
+      <CitalackiPregled />
 
       <dl className={`${stil.karta} mt-4 py-1`}>
         <Red naziv={tekst.profil.ime}>{clan.ime}</Red>

@@ -118,7 +118,8 @@ try {
   const STRANA32 = fajlovi.filter((f) => /^0032_/.test(f));
   const REDOSLED33 = fajlovi.filter((f) => /^0033_/.test(f));
   const STRANE34 = fajlovi.filter((f) => /^0034_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x))) await pusti(f);
+  const CILJEVI35 = fajlovi.filter((f) => /^0035_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2228,6 +2229,57 @@ try {
   ok(nemaPrava(r), "0034: anon ne sme da zove trazi_knjige", r.greska?.message ?? r.redovi);
   const broj34 = (await db.query("select count(*)::int n from pg_proc where proname = 'trazi_knjige'")).rows[0].n;
   ok(broj34 === 1, "0034: postoji samo jedna funkcija trazi_knjige (stara sa dva argumenta je uklonjena)", broj34);
+
+  // ───────── 0035: čitalački cilj ─────────
+  faza("0035: čitalački cilj (public.ciljevi): vidi i menja samo vlasnik, granice 1 do 365, briše se sa članom");
+  const politikeImena = async () => (await db.query("select c.relname || '.' || p.polname as n from pg_policy p join pg_class c on c.oid = p.polrelid order by 1")).rows.map((x) => x.n);
+  const imenaPre35 = await politikeImena();
+  for (const f of CILJEVI35) await pusti(f);
+  for (const f of CILJEVI35) await pusti(f); // idempotentna
+  const imenaPosle35 = await politikeImena();
+  ok(JSON.stringify(imenaPosle35.filter((n) => !imenaPre35.includes(n))) === JSON.stringify(["ciljevi.ciljevi_svoj"]) && imenaPre35.every((n) => imenaPosle35.includes(n)), "0035: dodata je tačno jedna politika (ciljevi_svoj), nijedna stara nije izbrisana (i posle drugog puštanja)", imenaPosle35.filter((n) => !imenaPre35.includes(n)));
+  ok((await db.query("select relrowsecurity from pg_class where oid = 'public.ciljevi'::regclass")).rows[0].relrowsecurity === true, "0035: RLS je uključen na ciljevi");
+  ok((await db.query("select confdeltype from pg_constraint where conrelid = 'public.ciljevi'::regclass and contype = 'f'")).rows[0]?.confdeltype === "c", "0035: cilj se briše zajedno sa članom (on delete cascade)");
+
+  r = await kao("authenticated", UA, "insert into public.ciljevi (clan_id, godina, broj) values ($1, 2026, 12) returning clan_id, godina, broj, izmenjeno", [UA]);
+  ok(!r.greska && r.redovi.length === 1 && r.redovi[0].broj === 12, "član postavlja svoj cilj za godinu", r.greska?.message ?? r.redovi);
+  const izmenjenoPre = r.redovi?.[0]?.izmenjeno;
+  r = await kao("authenticated", UA, "insert into public.ciljevi (clan_id, godina, broj) values ($1, 2026, 20) returning broj", [UA]);
+  ok(Boolean(r.greska), "drugi red za istu godinu se odbija (jedan cilj po članu i godini)", r.greska?.message ?? r.redovi);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  r = await kao("authenticated", UA, "insert into public.ciljevi (clan_id, godina, broj) values ($1, 2026, 20) on conflict (clan_id, godina) do update set broj = excluded.broj returning broj, izmenjeno", [UA]);
+  ok(!r.greska && r.redovi[0]?.broj === 20 && new Date(r.redovi[0].izmenjeno) > new Date(izmenjenoPre), "izmena cilja (upsert kao u aplikaciji) menja broj i vreme izmene", r.greska?.message ?? r.redovi);
+
+  for (const [naziv, godina, broj, dobro] of [["1", 2029, 1, true], ["365", 2027, 365, true], ["0", 2028, 0, false], ["366", 2028, 366, false], ["negativan", 2028, -5, false], ["godina 1999", 1999, 10, false], ["godina 2201", 2201, 10, false]]) {
+    r = await kao("authenticated", UA, "insert into public.ciljevi (clan_id, godina, broj) values ($1, $2, $3) returning broj", [UA, godina, broj]);
+    ok(dobro ? !r.greska && r.redovi[0]?.broj === broj : Boolean(r.greska), "cilj " + naziv + ": " + (dobro ? "prolazi" : "odbija baza"), r.greska?.message ?? r.redovi);
+  }
+
+  r = await kao("authenticated", UB, "select * from public.ciljevi");
+  ok(!r.greska && r.redovi.length === 0, "drugi član (čak i povezan) ne vidi tuđ cilj", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "select * from public.ciljevi");
+  ok(!r.greska && r.redovi.length === 0, "ni bibliotekar ne vidi tuđ cilj", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "update public.ciljevi set broj = 99 where clan_id = $1 returning broj", [UA]);
+  ok(!r.greska && r.redovi.length === 0, "tuđ cilj ne može da se izmeni (0 redova)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "delete from public.ciljevi where clan_id = $1 returning broj", [UA]);
+  ok(!r.greska && r.redovi.length === 0, "tuđ cilj ne može da se obriše (0 redova)", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UB, "insert into public.ciljevi (clan_id, godina, broj) values ($1, 2030, 5) returning broj", [UA]);
+  ok(Boolean(r.greska), "ne može da se upiše cilj u tuđe ime", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", BIB, "insert into public.ciljevi (clan_id, godina, broj) values ($1, 2030, 5) returning broj", [UA]);
+  ok(Boolean(r.greska), "ni bibliotekar ne upisuje cilj u tuđe ime", r.greska?.message ?? r.redovi);
+  r = await kao("anon", null, "select * from public.ciljevi");
+  ok(nemaPrava(r), "anon nema pristup ciljevima", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "select godina, broj from public.ciljevi order by godina");
+  ok(!r.greska && r.redovi.length === 3 && r.redovi.every((x) => x.godina !== 2028 && x.godina !== 2030), "član vidi svoja tri cilja (2026, 2027 i 2029), a odbijeni nisu upisani", r.greska?.message ?? r.redovi);
+
+  await db.query("update public.clanovi set aktivan = false where id = $1", [UA]);
+  r = await kao("authenticated", UA, "select broj from public.ciljevi where godina = 2026");
+  ok(!r.greska && r.redovi.length === 1, "neaktivan član i dalje čita svoj cilj", r.greska?.message ?? r.redovi);
+  r = await kao("authenticated", UA, "update public.ciljevi set broj = 30 where godina = 2026 returning broj");
+  ok(Boolean(r.greska) || r.redovi.length === 0, "neaktivan član ne menja cilj", r.greska?.message ?? r.redovi);
+  await db.query("update public.clanovi set aktivan = true where id = $1", [UA]);
+  r = await kao("authenticated", UA, "delete from public.ciljevi where godina = 2027 returning godina");
+  ok(!r.greska && r.redovi.length === 1, "aktivan član briše svoj cilj", r.greska?.message ?? r.redovi);
 
   // ───────── opšte ─────────
   faza("Opšta pravila");
