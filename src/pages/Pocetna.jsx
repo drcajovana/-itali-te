@@ -4,6 +4,7 @@ import Skeleton from "../components/Skeleton.jsx";
 import Korica from "../components/Korica.jsx";
 import PlocicaKnjige from "../components/PlocicaKnjige.jsx";
 import RedosledPolice from "../components/RedosledPolice.jsx";
+import SledeceCitanje from "../components/SledeceCitanje.jsx";
 import KlizacStrane from "../components/KlizacStrane.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { dobaDana, grupisiPolicu, oblikBroja, podrazumevanaKartica, promeneRedosleda } from "../lib/polica-logika.js";
@@ -164,6 +165,8 @@ export default function Pocetna() {
           </div>
         </>
       )}
+
+      {!ucitava && !greska && <SledeceCitanje redovi={redovi} />}
     </>
   );
 }

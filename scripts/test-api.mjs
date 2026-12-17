@@ -3508,6 +3508,37 @@ faza("16. Uvoz sa stranice izdavača (api/iz-liste.js): samo bibliotekar, SSRF, 
   bf.unutrasnje.jedanZahtev = original;
 }
 
+faza("16f. „Шта да читам следеће” na početnoj (sledece-logika.js, sledece.js, SledeceCitanje, tekst)");
+{
+  const S = await import("../src/lib/sledece-logika.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const bezKom = (t) => t.replace(/\/\/.*$/gm, "");
+  const red = (id, status, autor, kraj) => ({ status, datum_kraja: kraj ?? null, izmenjeno: "2026-01-01T00:00:00Z", knjiga: { id, autor } });
+  const kn = (id, autor = "X") => ({ id, naslov: `N${id}`, autor });
+
+  provera("autor: prazan, crtica i spisak više autora (;) ne prave predlog; razmaci se skidaju", S.cistAutor("  Иво Андрић ") === "Иво Андрић" && S.cistAutor("") === "" && S.cistAutor(null) === "" && S.cistAutor("—") === "" && S.cistAutor("A ; B") === "");
+  const pr = [red("a", "procitano", "Иво Андрић", "2026-03-01"), red("b", "zelim", "Тамо Неко"), red("c", "procitano", "Меша Селимовић", "2026-05-01"), red("d", "citam", "Трећи"), red("e", "procitano", "Иво Андрић", "2026-01-01")];
+  provera("skoro pročitane: samo status „procitano”, najskorije prve; čitam i želim se ne računaju", S.skoroProcitane(pr).map((r) => r.knjiga.id).join() === "c,a,e" && S.skoroProcitane(pr, 1).length === 1 && S.skoroProcitane(null).length === 0);
+  provera("autori: najviše dva, različiti, redom čitanja (najskoriji prvi); prazni se preskaču", S.izaberiAutore(["Иво Андрић", "Иво Андрић", "", "Меша Селимовић", "Трећи"]).join("|") === "Иво Андрић|Меша Селимовић" && S.izaberiAutore([]).length === 0 && S.izaberiAutore(undefined).length === 0);
+  provera("žanrovi: najčešći prvi (jednom po knjizi), najviše dva; pri istom broju prvi je skorije čitan; prazno se preskače", S.izaberiZanrove([["Роман", "Историја"], ["Историја"], ["Историја", "Роман", "Роман"], [" "], null]).join("|") === "Историја|Роман" && S.izaberiZanrove([["А"], ["Б"], ["В"]]).join("|") === "А|Б" && S.izaberiZanrove([]).length === 0);
+
+  const izbaci = new Set(["x1"]);
+  let g = S.sastaviGrupe({ poAutoru: [{ autor: "А", knjige: [kn("x1"), kn("a1"), kn("a2")] }], poZanru: [{ zanr: "З", knjige: [kn("a2"), kn("z1")] }], novo: [kn("n1")] }, izbaci);
+  provera("grupe: knjige sa moje police se izbacuju, knjiga je samo u jednoj grupi (autor ima prednost), „novo” se ne prikazuje kad ima grupa", JSON.stringify(g.map((x) => [x.vrsta, x.naziv, x.knjige.map((k) => k.id)])) === JSON.stringify([["autor", "А", ["a1", "a2"]], ["zanr", "З", ["z1"]]]));
+  g = S.sastaviGrupe({ poAutoru: [{ autor: "А", knjige: [kn("x1")] }], poZanru: [], novo: [kn("n1"), kn("x1"), kn("n2")] }, izbaci);
+  provera("grupe: kad je sve već na polici ili nema ni autora ni žanra, prikazuje se samo „novo u fondu” (bez knjiga sa police)", g.length === 1 && g[0].vrsta === "novo" && g[0].knjige.map((k) => k.id).join() === "n1,n2");
+  provera("grupe: nema ničega, nema bloka; najviše šest knjiga po grupi", S.sastaviGrupe({}, new Set()).length === 0 && S.sastaviGrupe({ poAutoru: [{ autor: "А", knjige: Array.from({ length: 20 }, (_, i) => kn(`q${i}`)) }] }).at(0).knjige.length === 6);
+
+  const kodQ = bezKom(izvor("src/lib/sledece.js"));
+  provera("sledece.js: samo katalog (knjige) i podaci moje police; nijedan upit ne čita polica, clanovi, utiske ni veze; ne piše ništa; samo knjige u fondu, bez spojenih", (kodQ.match(/\.from\("([a-z_]+)"\)/g) ?? []).every((x) => x === '.from("knjige")') && !/\.(insert|update|upsert|delete|rpc)\(/.test(kodQ) && !/clan_id|uneo_id|ime_i_prezime|broj_kartice|sifra_poziva|nadimak/.test(kodQ) && /eq\("u_fondu", true\)/.test(kodQ) && /is\("spojena_sa_id", null\)/.test(kodQ) && /contains\("zanrovi"/.test(kodQ));
+  const kodC = bezKom(izvor("src/components/SledeceCitanje.jsx"));
+  const kodP = bezKom(izvor("src/pages/Pocetna.jsx"));
+  provera("ekran: blok se prikazuje na početnoj posle učitane police (i kad je prazna), ne prikazuje se ako nema predloga ili upit ne uspe; ne učitava se iznova pri svakoj promeni napretka", /<SledeceCitanje redovi=\{redovi\} \/>/.test(kodP) && /!ucitava && !greska && <SledeceCitanje/.test(kodP) && /if \(!grupe\.length\) return null/.test(kodC) && /\.catch\(/.test(kodC) && /\[potpis\]/.test(kodC) && /PlocicaKnjige/.test(kodC));
+  provera("tekst: naslov i oznake grupa su na ćirilici i iz tekst.js; kod nema ćirilice ni latinice za korisnika", TT.sledece.naslov === "Шта да читам следеће" && /\{autor\}/.test(TT.sledece.autor) && /\{zanr\}/.test(TT.sledece.zanr) && /[А-Яа-я]/.test(TT.sledece.novo) && !/[А-Яа-я]/.test(kodC + kodQ));
+  provera("privatnost: blok ne prikazuje nikakve podatke drugih članova (nema nadimaka, imena ni brojača čitalaca)", !/nadimak|citaoca|clan\./.test(kodC));
+}
+
 faza("11. Tajne");
 provera("ni u jednom odgovoru (telo i zaglavlja) nema ključeva", sviOdgovori.every((t) => !TAJNE.some((k) => t.includes(k))), "neki odgovor sadrži ključ");
 
