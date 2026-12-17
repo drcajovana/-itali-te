@@ -1,6 +1,6 @@
 // Upiti za blok „Шта да читам следеће" (običan klijent, kao prijavljeni član: RLS važi). Čita se samo katalog (knjige) i sopstvena polica
 // koju ekran već ima; nijedan upit ne dira police, utiske ni podatke drugih članova. Pravila izbora su u sledece-logika.js.
-import { izaberiAutore, izaberiZanrove, POSLEDNJIH_PROCITANIH, sastaviGrupe, skoroProcitane } from "./sledece-logika.js";
+import { izaberiAutore, izaberiZanrove, pocetakProzora, POSLEDNJIH_PROCITANIH, promesaj, sastaviGrupe, skoroProcitane } from "./sledece-logika.js";
 import { supabase } from "./supabase.js";
 
 const KOLONE = "id, naslov, autor, isbn, korice_url, korice_izvor";
@@ -8,6 +8,18 @@ const DOVOLJNO = 30; // više od onoga što se prikazuje, jer se knjige sa moje 
 
 const uFondu = () => supabase.from("knjige").select(KOLONE).eq("u_fondu", true).is("spojena_sa_id", null);
 const novije = (q) => q.order("godina", { ascending: false, nullsFirst: false }).limit(DOVOLJNO);
+
+const sZanrom = (q, zanr) => q.eq("u_fondu", true).is("spojena_sa_id", null).contains("zanrovi", [zanr]).not("korice_url", "is", null);
+
+// Prozor od DOVOLJNO knjiga na nasumičnom mestu u spisku žanra (po id-u, koji je sam po sebi nasumičan).
+async function nasumicnoIzZanra(zanr) {
+  const { count, error } = await sZanrom(supabase.from("knjige").select("id", { count: "exact", head: true }), zanr);
+  if (error) throw error;
+  const od = pocetakProzora(count ?? 0, DOVOLJNO);
+  const { data, error: e2 } = await sZanrom(supabase.from("knjige").select(KOLONE), zanr).order("id").range(od, od + DOVOLJNO - 1);
+  if (e2) throw e2;
+  return data ?? [];
+}
 
 // `redovi`: moja polica (kako je vraća ucitajPolicu). Vraća grupe { vrsta, naziv, knjige } (prazno ako nema šta da se predloži).
 export async function ucitajSledece(redovi) {
@@ -30,8 +42,8 @@ export async function ucitajSledece(redovi) {
   };
   const [poAutoru, poZanru] = await Promise.all([
     Promise.all(autori.map(async (autor) => ({ autor, knjige: await odgovor(novije(uFondu().eq("autor", autor))) }))),
-    // žanr: samo knjige koje imaju sačuvanu koricu, da blok ne bude pun pločica bez slike
-    Promise.all(zanrovi.map(async (zanr) => ({ zanr, knjige: await odgovor(novije(uFondu().contains("zanrovi", [zanr]).not("korice_url", "is", null))) }))),
+    // žanr: nasumičan izbor (da ne budu samo najnovije knjige), samo knjige sa sačuvanom koricom, da blok ne bude pun pločica bez slike
+    Promise.all(zanrovi.map(async (zanr) => ({ zanr, knjige: promesaj(await nasumicnoIzZanra(zanr)) }))),
   ]);
 
   const grupe = sastaviGrupe({ poAutoru, poZanru }, izbaci);

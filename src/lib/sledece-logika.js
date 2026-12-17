@@ -49,6 +49,21 @@ export function izaberiZanrove(spiskovi, n = NAJVISE_ZANROVA) {
     .map((x) => x.zanr);
 }
 
+// Nasumičan redosled (Fisher-Yates) bez menjanja ulaznog niza; `slucajan` je funkcija 0 do <1 (Math.random, a u testu izmišljena).
+export function promesaj(niz, slucajan = Math.random) {
+  const a = [...(niz ?? [])];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(slucajan() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Početak nasumičnog prozora od `velicina` knjiga u spisku od `ukupno` (da žanr ne daje uvek isto, a upit ostane mali).
+export function pocetakProzora(ukupno, velicina, slucajan = Math.random) {
+  return Math.floor(slucajan() * Math.max(1, Number(ukupno) - velicina + 1));
+}
+
 // Grupe za prikaz. `izbaci`: id-jevi knjiga koje član već ima na polici. Knjiga se pojavljuje samo u jednoj grupi.
 // „novo" se prikazuje samo kad nema grupe po autoru ni po žanru.
 export function sastaviGrupe({ poAutoru = [], poZanru = [], novo = [] }, izbaci = new Set(), najviseUGrupi = PO_GRUPI) {
