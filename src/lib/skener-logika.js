@@ -22,3 +22,53 @@ export function greskaKamere(greska) {
   if (ime === "NotFoundError" || ime === "DevicesNotFoundError" || ime === "OverconstrainedError") return "nemaKamere";
   return "opsta";
 }
+
+// ───────── potvrda čitanja ─────────
+// Jedno čitanje sa kamere nije dovoljno: prva slika je često nefokusirana, a kontrolna cifra propušta oko svaki deseti pogrešno
+// pročitan broj. Zato se ISBN prihvata tek kad se ISTI broj pročita u POTREBNO_ISTIH uzastopnih pokušaja (oko sekundu mirne kamere).
+// Drugačiji broj počinje iznova; duža tišina (nema bar-koda u kadru) takođe; dva različita bar-koda u istom kadru se ne prihvataju
+// (ne zna se koji je pravi).
+export const POTREBNO_ISTIH = 4;
+export const NAJVISE_PRAZNIH = 6;
+
+// `primi(isbnovi)`: ISBN-ovi pročitani u JEDNOM pokušaju (niz, može i prazan). Vraća { potvrdjen, broj, potrebno, vise }:
+//   potvrdjen  ISBN-13 kad je dovoljno puta zaredom pročitan, inače null;  broj  koliko puta zaredom do sada;  vise  u kadru je više različitih knjiga
+export function napraviPotvrdu(potrebno = POTREBNO_ISTIH, najvisePrazno = NAJVISE_PRAZNIH) {
+  let trenutni = null;
+  let broj = 0;
+  let prazno = 0;
+  const stanje = (potvrdjen = null, vise = false) => ({ potvrdjen, broj, potrebno, vise });
+  return {
+    primi(isbnovi) {
+      const razni = [...new Set((isbnovi ?? []).filter(Boolean))];
+      if (razni.length > 1) {
+        trenutni = null;
+        broj = 0;
+        prazno = 0;
+        return stanje(null, true);
+      }
+      if (razni.length === 0) {
+        if (++prazno > najvisePrazno) {
+          trenutni = null;
+          broj = 0;
+        }
+        return stanje();
+      }
+      prazno = 0;
+      if (razni[0] === trenutni) broj++;
+      else {
+        trenutni = razni[0];
+        broj = 1;
+      }
+      return stanje(broj >= potrebno ? trenutni : null);
+    },
+  };
+}
+
+// Rezultati Google pretrage za SKENIRANI ISBN: samo zapisi čiji je ISBN baš taj (pretraga po ISBN-u ume da vrati i druge knjige,
+// a članu se ne nudi knjiga koja nije ona sa bar-koda).
+export function rezultatiZaIsbn(rezultati, isbn) {
+  const trazeni = uIsbn13(isbn);
+  if (!trazeni || !Array.isArray(rezultati)) return [];
+  return rezultati.filter((r) => uIsbn13(r?.isbn) === trazeni);
+}

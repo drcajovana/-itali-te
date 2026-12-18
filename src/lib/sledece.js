@@ -7,16 +7,17 @@ const KOLONE = "id, naslov, autor, isbn, korice_url, korice_izvor";
 const DOVOLJNO = 30; // više od onoga što se prikazuje, jer se knjige sa moje police izbacuju posle upita
 
 const uFondu = () => supabase.from("knjige").select(KOLONE).eq("u_fondu", true).is("spojena_sa_id", null);
-const novije = (q) => q.order("godina", { ascending: false, nullsFirst: false }).limit(DOVOLJNO);
 
 const sZanrom = (q, zanr) => q.eq("u_fondu", true).is("spojena_sa_id", null).contains("zanrovi", [zanr]).not("korice_url", "is", null);
+const saAutorom = (q, autor) => q.eq("u_fondu", true).is("spojena_sa_id", null).eq("autor", autor);
 
-// Prozor od DOVOLJNO knjiga na nasumičnom mestu u spisku žanra (po id-u, koji je sam po sebi nasumičan).
-async function nasumicnoIzZanra(zanr) {
-  const { count, error } = await sZanrom(supabase.from("knjige").select("id", { count: "exact", head: true }), zanr);
+// Prozor od DOVOLJNO knjiga na nasumičnom mestu u spisku (po id-u, koji je sam po sebi nasumičan). `suzi(q)` dodaje uslove
+// (žanr, autor) i isti se primenjuje na brojanje i na čitanje.
+async function nasumicno(suzi) {
+  const { count, error } = await suzi(supabase.from("knjige").select("id", { count: "exact", head: true }));
   if (error) throw error;
   const od = pocetakProzora(count ?? 0, DOVOLJNO);
-  const { data, error: e2 } = await sZanrom(supabase.from("knjige").select(KOLONE), zanr).order("id").range(od, od + DOVOLJNO - 1);
+  const { data, error: e2 } = await suzi(supabase.from("knjige").select(KOLONE)).order("id").range(od, od + DOVOLJNO - 1);
   if (e2) throw e2;
   return data ?? [];
 }
@@ -41,9 +42,10 @@ export async function ucitajSledece(redovi) {
     return data ?? [];
   };
   const [poAutoru, poZanru] = await Promise.all([
-    Promise.all(autori.map(async (autor) => ({ autor, knjige: await odgovor(novije(uFondu().eq("autor", autor))) }))),
+    // autor: nasumičan izbor njegovih knjiga (ne uvek najnovije), da se isti naslovi ne ponavljaju iz posete u posetu
+    Promise.all(autori.map(async (autor) => ({ autor, knjige: promesaj(await nasumicno((q) => saAutorom(q, autor))) }))),
     // žanr: nasumičan izbor (da ne budu samo najnovije knjige), samo knjige sa sačuvanom koricom, da blok ne bude pun pločica bez slike
-    Promise.all(zanrovi.map(async (zanr) => ({ zanr, knjige: promesaj(await nasumicnoIzZanra(zanr)) }))),
+    Promise.all(zanrovi.map(async (zanr) => ({ zanr, knjige: promesaj(await nasumicno((q) => sZanrom(q, zanr))) }))),
   ]);
 
   const grupe = sastaviGrupe({ poAutoru, poZanru }, izbaci);

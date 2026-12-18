@@ -9,6 +9,7 @@ import { useAuth } from "../lib/auth-context.js";
 import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, stranaPretrage } from "../lib/knjige.js";
 import { priseti, zapamti } from "../lib/pretraga-pamcenje.js";
 import { podrzanSkener } from "../lib/skener.js";
+import { rezultatiZaIsbn } from "../lib/skener-logika.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
 
@@ -69,6 +70,7 @@ export default function Pretraga() {
   // skeniranje bar-koda: dugme se pojavljuje tek kad se utvrdi da uređaj to ume
   const [skenerMoze, setSkenerMoze] = useState(false);
   const [skeniram, setSkeniram] = useState(false);
+  const skeniranIsbn = useRef(null); // ISBN poslednjeg skeniranja; dok je upit baš on, Google rezultati se sužavaju na tu knjigu
   useEffect(() => {
     let otkazano = false;
     podrzanSkener().then((da) => {
@@ -109,24 +111,35 @@ export default function Pretraga() {
     setJos({ trazi: false, greska: null });
     setGoogle(MIRNO);
     setOtvoreno((o) => ({ ...o, google: false }));
+    let strana = null;
     try {
-      setNase({ upit: q, ...(await stranaPretrage(q)) });
+      strana = await stranaPretrage(q);
+      setNase({ upit: q, ...strana });
     } catch (err) {
       console.error("pretraga baze:", err);
       setGreskaNase(porukaGreske(err));
     }
     setTrazi(false);
+    return strana;
   }
 
-  // pročitan ISBN ide u polje i pretraga kreće odmah, kao da je upisan rukom
-  function naSkeniranoIsbn(isbn) {
+  // Pročitan ISBN ide u polje i pretraga kreće odmah, kao da je upisan rukom. Ako te knjige nema u našoj bazi, odmah se traži na
+  // internetu (član je tražio baš nju), pa je može dodati na policu; ako nje nema ni tamo, nudi se ručni upis.
+  async function naSkeniranoIsbn(isbn) {
     setSkeniram(false);
     setUpit(isbn);
-    if (!trazi) izvrsiPretragu(isbn);
+    skeniranIsbn.current = isbn;
+    if (trazi) return;
+    const strana = await izvrsiPretragu(isbn);
+    if (strana && strana.rezultati.length === 0) {
+      setOtvoreno((o) => ({ ...o, google: true }));
+      pretraziNaGoogle(isbn);
+    }
   }
 
   function pretrazi(e) {
     e.preventDefault();
+    skeniranIsbn.current = null;
     if (!trazi) izvrsiPretragu(upit.trim());
   }
 
@@ -175,10 +188,18 @@ export default function Pretraga() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- samo pri otvaranju strane
   }, []);
 
-  async function pretraziNaGoogle() {
+  async function pretraziNaGoogle(q = nase.upit) {
     setGoogle({ ...MIRNO, stanje: "trazi" });
     try {
-      setGoogle({ stanje: "gotovo", rezultati: await pretraziGoogle(nase.upit), greska: null });
+      const sve = await pretraziGoogle(q);
+      if (skeniranIsbn.current === q) {
+        // skenirano: samo knjiga sa tog bar-koda; ako je nema, ostaje ručni upis
+        const rezultati = rezultatiZaIsbn(sve, q);
+        if (!rezultati.length) setOtvoreno((o) => ({ ...o, rucno: true }));
+        setGoogle({ stanje: "gotovo", rezultati, greska: null, poruka: rezultati.length ? null : T.skener.nemaNaInternetu });
+      } else {
+        setGoogle({ stanje: "gotovo", rezultati: sve, greska: null });
+      }
     } catch (err) {
       setGoogle({ stanje: "greska", rezultati: [], greska: porukaGreske(err) });
     }
@@ -291,11 +312,11 @@ export default function Pretraga() {
                 )}
                 <Greska poruka={google.greska} />
                 {(google.stanje === "mirno" || google.stanje === "greska") && (
-                  <button type="button" onClick={pretraziNaGoogle} className={`${dugme} mt-3`}>
+                  <button type="button" onClick={() => pretraziNaGoogle()} className={`${dugme} mt-3`}>
                     {T.google.dugme}
                   </button>
                 )}
-                {google.stanje === "gotovo" && google.rezultati.length === 0 && <p className="mt-2 text-base text-mastilo-2">{T.google.nema}</p>}
+                {google.stanje === "gotovo" && google.rezultati.length === 0 && <p className="mt-2 text-base text-mastilo-2">{google.poruka ?? T.google.nema}</p>}
               </Sklopivo>
               {otvoreno.google && google.stanje === "gotovo" && google.rezultati.length > 0 && <Lista rezultati={google.rezultati} onDodaj={dodaj} />}
             </>
