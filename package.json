@@ -16,6 +16,7 @@
     "admin:cobiss-csv": "node scripts/cobiss-xlsx-u-csv.mjs",
     "admin:uvezi-fond": "node --env-file=.env scripts/uvezi-fond.mjs",
     "admin:obogati-korice": "node --env-file=.env scripts/obogati-korice.mjs",
+    "admin:smanji-korice": "node --env-file=.env scripts/smanji-korice.mjs",
     "admin:uvezi-policu": "node --env-file=.env scripts/uvezi-policu.mjs"
   },
   "dependencies": {
