@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Avatar from "../components/Avatar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import PinPrikaz from "../components/PinPrikaz.jsx";
+import PolicaClana from "../components/PolicaClana.jsx";
 import { useAuth } from "../lib/auth-context.js";
 import { ocistiIme, proveriBrojKarte } from "../lib/clan-unos.js";
 import { NAJVISE_CLANOVA, napraviClana, porukaClanova, postaviAktivnost, resetujPin, ucitajClanove } from "../lib/clanovi.js";
@@ -9,6 +10,7 @@ import { mozeDaUpravlja } from "../lib/osoblje-logika.js";
 import { ukloniSliku } from "../lib/slika-clana.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
+import { jeAdministrator } from "../lib/uloge.js";
 
 const T = tekst.clanovi;
 
@@ -26,6 +28,7 @@ export default function BibliotekarClanovi() {
   const [greskaForme, setGreskaForme] = useState(null);
   const [pin, setPin] = useState(null); // { nov, clan, pin } dok se prikazuje; nigde se ne čuva
   const [potvrda, setPotvrda] = useState(null); // { id, vrsta: "pin" | "deaktiviraj" | "slika" }
+  const [polica, setPolica] = useState(null); // član čija je polica otvorena (samo administrator)
   const [zauzet, setZauzet] = useState(false);
   const [poruka, setPoruka] = useState(null); // { tekst, greska }
 
@@ -263,6 +266,11 @@ export default function BibliotekarClanovi() {
 
                 {!pita && (upravlja || mozeAktivnost) && (
                   <div className="mt-3 flex flex-wrap gap-2">
+                    {jeAdministrator(ja.uloga) && (
+                      <button type="button" disabled={zauzet} onClick={() => setPolica(c)} className={stil.pilula}>
+                        {tekst.policeClanova.dugme}
+                      </button>
+                    )}
                     {mozeAktivnost && c.avatar_url && (
                       <button type="button" disabled={zauzet} onClick={() => setPotvrda({ id: c.id, vrsta: "slika" })} className={stil.pilula}>
                         {T.ukloniSliku}
@@ -291,6 +299,8 @@ export default function BibliotekarClanovi() {
         </ul>
         {stanje.imaJos && <p className="mt-3 text-sm text-mastilo-2">{T.viseRezultata.replace("{n}", String(NAJVISE_CLANOVA))}</p>}
       </section>
+
+      {polica && <PolicaClana clan={polica} onZatvori={() => setPolica(null)} />}
     </>
   );
 }

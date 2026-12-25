@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import ClanoviKnjige from "../components/ClanoviKnjige.jsx";
 import Dijalog from "../components/Dijalog.jsx";
 import DopunaKnjige from "../components/DopunaKnjige.jsx";
 import Korica from "../components/Korica.jsx";
@@ -17,6 +18,7 @@ import { ucitajIzdavace, ucitajStranuKnjiga, ucitajZanrove, ucitajZbirKnjiga } f
 import { popuni } from "../lib/prijave-logika.js";
 import { stil } from "../lib/stil.js";
 import { tekst } from "../lib/tekst.js";
+import { jeAdministrator } from "../lib/uloge.js";
 
 const T = tekst.pregledKnjiga;
 const TK = tekst.korice;
@@ -273,6 +275,8 @@ function KnjigaDijalog({ k: pocetna, uloga, onZatvori, naIzmenjeno, naObrisano }
         <Podatak natpis={T.detalji.citaoca} vrednost={String(k.citaoca)} />
         <Podatak natpis={T.detalji.uneto} vrednost={formatDatum(datumIzVremena(k.kreirana))} />
       </dl>
+      {/* ko je ima na polici vidi samo administrator (odluka vlasnice 2026-12-25); bibliotekar vidi samo broj */}
+      {jeAdministrator(uloga) && k.citaoca > 0 && <ClanoviKnjige knjigaId={k.id} />}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"

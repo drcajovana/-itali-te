@@ -342,7 +342,11 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
 
 - Ekran čita **samo** dve funkcije iz 0024 (`pregled_knjiga_zbir`, `pregled_knjiga`): knjige i zbirni brojevi. Nikad tabele `polica` i `clanovi`,
   nikad `knjige.uneo_id`. Bibliotekar po politici sme da čita celu policu red po red (sa id-evima članova); zato se zbir računa u bazi i
-  klijent nikad ne dobija nijedan red police. Ne dodavati kolonu koja vodi do člana (unosilac, ko je stavio, vreme na polici).
+  klijent nikad ne dobija nijedan red police. Ne dodavati kolonu koja vodi do člana (unosilac, ko je stavio, vreme na polici). Jedini izuzetak je prikaz za administratora ispod.
+- **Ko ima knjigu na polici: SAMO administrator** (odluka vlasnice 2026-12-25). `src/lib/police-clanova.js` (jedino mesto za ova dva upita) čita policu i članove običnim klijentom, bez
+  migracije: dijalog knjige na „Све књиге” (`ClanoviKnjige.jsx`: ime, broj karte, stanje, datum čitanja; samo aktivni članovi, kao brojač) i dugme „Полица” na „Чланови” (`PolicaClana.jsx`).
+  Bibliotekaru se ne nudi (`jeAdministrator`), ali to je samo prikaz: politika `polica_bibliotekar_select` (0003) i bibliotekaru dozvoljava čitanje police. Samo čitanje; ne dodavati
+  beleške, cilj, napredak, izvoz ni slanje. Nabavka i `pregled-knjiga.js` ostaju samo zbirni brojevi. Pravila korišćenja već kažu da bibliotekari mogu da vide police.
 - `izvor` je stvarna kolona (`fond`, `link`, `google_books`, `clan`). Okidač `knjige_unos_clana` članu uvek upiše `clan`, pa `google_books` i `link`
   dolaze od bibliotekara/servisa; ekran zato piše „Додао члан" samo za `clan`.
 - Odluka je efektivna (isto kao izveštaj za nabavku): `u_fondu` bez odluke je „imamo". Spojeni duplikati se ne računaju u ukupno.

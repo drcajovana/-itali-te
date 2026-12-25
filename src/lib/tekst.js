@@ -387,7 +387,7 @@ const cir = {
     },
   },
 
-  // Ekran „Све књиге" (/bibliotekar/knjige): sve knjige u bazi, zbirni brojevi i broj čitalaca po knjizi. Nikad član.
+  // Ekran „Све књиге" (/bibliotekar/knjige): sve knjige u bazi, zbirni brojevi i broj čitalaca po knjizi. Ko je ima na polici: policeClanova (samo administrator).
   pregledKnjiga: {
     naslov: "Све књиге",
     ucitava: "Учитавам књиге…",
@@ -471,6 +471,18 @@ const cir = {
       nemaDozvole: "Брисање књига може само администратор.",
       greska: "Књига није обрисана. Покушајте поново.",
     },
+  },
+
+  // Ko ima koju knjigu na polici (samo administrator): dijalog knjige na „Све књиге” i dugme „Полица” na ekranu „Чланови”.
+  policeClanova: {
+    kodKoga: "Код кога је на полици",
+    nikoNema: "Нико од активних чланова нема ову књигу на полици.",
+    dugme: "Полица",
+    policaClana: "Полица: {ime}",
+    grupa: "{stanje} ({n})",
+    praznaPolica: "Нема књига на полици.",
+    greska: "Не могу да учитам полицу. Проверите интернет и покушајте поново.",
+    zatvori: "Затвори",
   },
 
   // PWA ljuska: veza, nova verzija i instalacija na početni ekran.
