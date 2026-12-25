@@ -1,0 +1,45 @@
+// Dnevni pregled za Duet (api/novosti.js): koji dan i kako glasi tekst. Čist modul, bez mreže i baze.
+// Ispisuju se samo polja nabrojana ovde; sve drugo što bi baza vratila se ne prikazuje.
+import { tekst } from "./tekst.js";
+
+const DAN = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Belgrade", year: "numeric", month: "2-digit", day: "2-digit" });
+
+// „danas” ili (podrazumevano) „juce”, po beogradskom vremenu, kao YYYY-MM-DD
+export function danPregleda(koji, sada = new Date()) {
+  const danas = DAN.format(sada);
+  if (koji === "danas") return danas;
+  const d = new Date(`${danas}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+const broj = (x) => (Number.isInteger(x) && x > 0 ? x : 0);
+const niz = (x) => (Array.isArray(x) ? x : []);
+const cist = (x) => String(x ?? "").replace(/\s+/g, " ").trim();
+const BROJACI = ["novo_na_policama", "procitano", "novi_utisci", "novi_clanovi", "nove_prijave"];
+
+export const imaPromena = (p) => BROJACI.some((k) => broj(p?.[k]) > 0) || broj(p?.van_fonda_ukupno) > 0;
+
+function knjiga(k) {
+  const autor = cist(k?.autor);
+  return `„${cist(k?.naslov)}”${autor && autor !== "—" ? `, ${autor}` : ""}`;
+}
+
+export function tekstNovosti(p) {
+  const T = tekst.novosti;
+  const [g, m, d] = String(p?.dan ?? "").split("-");
+  const redovi = [`${T.naslov} ${Number(d)}. ${Number(m)}. ${g}.`];
+  if (!imaPromena(p)) return `${[...redovi, T.nemaPromena].join("\n")}\n`;
+
+  redovi.push(T.imaPromena, "");
+  for (const k of BROJACI) if (broj(p[k])) redovi.push(`${T.brojaci[k]}: ${p[k]}`);
+  const trazene = niz(p.trazene);
+  if (trazene.length) redovi.push("", `${T.trazene}:`, ...trazene.map((k) => `- ${knjiga(k)} (${broj(k?.citalaca)})`));
+  const van = niz(p.van_fonda);
+  if (van.length) {
+    redovi.push("", `${T.vanFonda} (${broj(p.van_fonda_ukupno)}):`, ...van.map((k) => `- ${knjiga(k)}`));
+    const jos = broj(p.van_fonda_ukupno) - van.length;
+    if (jos > 0) redovi.push(`- ${T.jos} ${jos}`);
+  }
+  return `${redovi.join("\n")}\n`;
+}

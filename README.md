@@ -148,6 +148,7 @@ sajt može da odbije; tada član upisuje knjigu ručno.
 |---|---|
 | `VITE_SUPABASE_URL`, `SUPABASE_ANON_KEY` | provera prijave (JWT) |
 | `SUPABASE_SERVICE_ROLE_KEY` (Secret) | keš i ograničenje zahteva; bez nje funkcije **odbijaju** zahteve (500) |
+| `NOVOSTI_KLJUC` (Secret) | tajni deo adrese `/api/novosti` (dnevni pregled za Claude Duet, samo brojevi i naslovi); najmanje 32 znaka, bez njega adresa ne radi (404) |
 | `GOOGLE_BOOKS_API_KEY` | **obavezan za Google Books**: bez ključa Google vraća 429 (dnevna kvota za anonimne zahteve je 0). Besplatan; Books API se uključuje u Google Cloud konzoli |
 
 **Lokalno testiranje bez servisnog ključa** (on je Secret i ne može da se povuče):
@@ -502,7 +503,7 @@ ispravnoj bazi. Istoriju fajla pokazuje `git log --follow supabase/migrations/<f
    Postgres prijavi beskonačnu rekurziju). Šema `privatno` se ne izlaže kroz
    API, pa do njih ne može preko `/rpc`. Javne funkcije su samo
    `posalji_poziv()`, `prihvati_poziv()`, `spoji_knjige()` i `trazi_knjige()`
-   (plus `uzmi_zahtev()`, koju sme da zove samo `service_role`, to jest naše
+   (plus `uzmi_zahtev()` i `pregled_dana()`, koje sme da zove samo `service_role`, to jest naše
    `api/` funkcije).
 
 ## Tehnički stek

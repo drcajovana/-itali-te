@@ -6,6 +6,7 @@ export const supabaseUrl = () => process.env.VITE_SUPABASE_URL ?? process.env.SU
 export const anonKljuc = () => process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
 export const servisniKljuc = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
 export const googleKljuc = () => process.env.GOOGLE_BOOKS_API_KEY;
+export const novostiKljuc = () => process.env.NOVOSTI_KLJUC; // tajni deo adrese /api/novosti (dnevni pregled za Duet)
 
 // Samo za lokalno testiranje, kad servisni ključ nije dostupan (na Vercel-u je
 // Secret i ne može da se povuče). Preskače keš i ograničenje broja zahteva;

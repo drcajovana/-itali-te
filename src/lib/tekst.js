@@ -1507,6 +1507,23 @@ const cir = {
     },
   },
 
+  // Dnevni pregled koji čita Duet (api/novosti.js): samo brojevi i naslovi, nikad podaci o članu.
+  novosti: {
+    naslov: "Читалиште, преглед дана",
+    imaPromena: "ИМА ПРОМЕНА",
+    nemaPromena: "НЕМА ПРОМЕНА",
+    brojaci: {
+      novo_na_policama: "Нових књига на полицама",
+      procitano: "Прочитано",
+      novi_utisci: "Нових утисака",
+      novi_clanovi: "Нових чланова",
+      nove_prijave: "Нових пријава",
+    },
+    trazene: "Исту књигу додало више читалаца",
+    vanFonda: "Додате књиге које нису у фонду",
+    jos: "и још",
+  },
+
   zasticeno: {
     profilGreska: "Не могу да учитам ваш профил.",
     profilGreskaPomoc: "Проверите интернет па покушајте поново, или се одјавите.",
