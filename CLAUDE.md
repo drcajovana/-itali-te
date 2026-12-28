@@ -443,7 +443,7 @@ Google-ov `korica` u rezultatu služi samo za prikaz (`api/_lib/google-books.js`
 samo sa Google-ovih domena za slike). Migracija 0009 (okidač i lista domena) sprečava novo
 čuvanje, a 0011 je očistila ono što je već bilo upisano.
 
-## Dnevni pregled za Duet (api/novosti.js, migracija 0038)
+## Dnevni pregled za Duet (api/novosti.js, migracije 0038 i 0039)
 
 - **Odluka vlasnice (2026-12-25):** njen Claude Duet jednom dnevno otvara `/api/novosti?kljuc=…` i objavljuje u svom kanalu samo kad piše „ИМА ПРОМЕНА". Bez mejla.
 - Sadržaj izlazi iz aplikacije (Pravila korišćenja: podaci se ne daju trećim licima), pa su u njemu **samo brojevi i naslovi**: nikad ime, nadimak, broj karte, id, ni
@@ -452,6 +452,14 @@ samo sa Google-ovih domena za slike). Migracija 0009 (okidač i lista domena) sp
 - Jedina funkcija bez JWT-a i jedina na GET: pristup je tajni `NOVOSTI_KLJUC` (Vercel, najmanje 32 znaka); bez njega i sa pogrešnim ključem 404 pre čitanja baze.
   Ključ se menja u Vercel-u (stara adresa odmah prestaje da radi). Baza: `public.pregled_dana`, samo `service_role`.
 - `polica.kreirano` postavlja okidač; za redove pre 0038 je NULL. `izmenjeno` nije vreme dodavanja (menja se i sa stranom).
+
+## Provera fonda (src/lib/provera-fonda.js)
+
+- **Odluka vlasnice (2026-12-28):** kad član ručno upiše naslov i autora, aplikacija prvo traži sličnu knjigu u bazi i pita „Да ли је ово та књига?" (`SlicneKnjige.jsx`). Ista
+  provera ide i u dnevni pregled za Duet: uz svaki naslov koji su čitaoci dodali piše „нема у фонду" ili „можда имамо …" (samo isti autor, samo knjige iz fonda).
+- **Traži se u našoj kopiji fonda** (`trazi_knjige`), ne u COBISS-u: tačnost zavisi od poslednjeg uvoza. `plus.cobiss.net` se ne čita automatski; zvanična veza (SRU/Z39.50) traži
+  ugovor i novu odluku vlasnice.
+- Ništa se ne spaja samo: poklapanje je predlog. Potvrđena knjiga koja je već na polici ne menja stanje. Neuspela provera ne sprečava upis.
 
 ## Klijent
 

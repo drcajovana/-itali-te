@@ -25,6 +25,19 @@ function knjiga(k) {
   return `„${cist(k?.naslov)}”${autor && autor !== "—" ? `, ${autor}` : ""}`;
 }
 
+// „(у фонду 10, није у фонду 2)"; bez migracije 0039 tih brojeva nema, pa se ne ispisuje ništa
+function fond(p) {
+  if (!Number.isInteger(p.novo_iz_fonda) || !Number.isInteger(p.novo_van_fonda)) return "";
+  return ` (${tekst.novosti.fond.replace("{iz}", p.novo_iz_fonda).replace("{van}", p.novo_van_fonda)})`;
+}
+
+// Ishod provere fonda (api/novosti.js): `mozda` je slična knjiga iz fonda, null kad je nema, undefined kad provera nije uspela.
+function ishodProvere({ mozda }) {
+  const T = tekst.novosti;
+  if (mozda === undefined) return T.bezProvere;
+  return mozda ? `${T.mozda} ${knjiga(mozda)}` : T.nemaUFondu;
+}
+
 export function tekstNovosti(p) {
   const T = tekst.novosti;
   const [g, m, d] = String(p?.dan ?? "").split("-");
@@ -32,12 +45,12 @@ export function tekstNovosti(p) {
   if (!imaPromena(p)) return `${[...redovi, T.nemaPromena].join("\n")}\n`;
 
   redovi.push(T.imaPromena, "");
-  for (const k of BROJACI) if (broj(p[k])) redovi.push(`${T.brojaci[k]}: ${p[k]}`);
+  for (const k of BROJACI) if (broj(p[k])) redovi.push(`${T.brojaci[k]}: ${p[k]}${k === "novo_na_policama" ? fond(p) : ""}`);
   const trazene = niz(p.trazene);
   if (trazene.length) redovi.push("", `${T.trazene}:`, ...trazene.map((k) => `- ${knjiga(k)} (${broj(k?.citalaca)})`));
   const van = niz(p.van_fonda);
   if (van.length) {
-    redovi.push("", `${T.vanFonda} (${broj(p.van_fonda_ukupno)}):`, ...van.map((k) => `- ${knjiga(k)}`));
+    redovi.push("", `${T.vanFonda} (${broj(p.van_fonda_ukupno)}):`, ...van.map((k) => `- ${knjiga(k)}: ${ishodProvere(k)}`));
     const jos = broj(p.van_fonda_ukupno) - van.length;
     if (jos > 0) redovi.push(`- ${T.jos} ${jos}`);
   }

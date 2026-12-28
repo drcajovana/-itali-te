@@ -47,7 +47,7 @@ const stanje = {
   upisGreska: null, // null | "dupli" | "opsta"
   authGreska: false, promenaGreska: false, brisanjeGreska: false,
   // dnevni pregled (api/novosti.js)
-  pregledDana: {}, trazeniDani: [], novostiGreska: false,
+  pregledDana: {}, trazeniDani: [], novostiGreska: false, fond: [], upitiFonda: [], fondGreska: false,
 };
 const kljucB = (clanId, kanta = "api") => `${clanId}|${kanta}`;
 
@@ -126,6 +126,10 @@ const lazniSupabase = http.createServer((req, res) => {
       }
       const odgovor = red && !(samoAktivan && !red.aktivan) ? Object.fromEntries(trazeno.map((k) => [k, red[k]])) : null;
       return objekat ? (odgovor ? odgovori(200, odgovor) : odgovori(406, { code: "PGRST116" })) : odgovori(200, odgovor ? [odgovor] : []);
+    }
+    if (url.pathname === "/rest/v1/rpc/trazi_knjige") {
+      stanje.upitiFonda.push(JSON.parse(telo).upit);
+      return stanje.fondGreska ? odgovori(500, { code: "XX000", message: "baza ne radi" }) : odgovori(200, stanje.fond);
     }
     if (url.pathname === "/rest/v1/rpc/pregled_dana") {
       if (!(req.headers.authorization ?? "").includes(KLJUC_SERVIS)) return odgovori(401, { code: "42501", message: "permission denied" });
@@ -3607,8 +3611,27 @@ faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): tajni klj
 
   stanje.pregledDana = { ...PRAZNO, novo_na_policama: 12, nove_prijave: 1, trazene: [{ naslov: "Кућа\nтишине", autor: "Донато Каризи", citalaca: 3, clan_id: "TAJNI-ID", ime: "Петар Петровић" }], van_fonda_ukupno: 17, van_fonda: [{ naslov: "Hohštapler", autor: "—", nadimak: "pera" }], broj_kartice: "0101228", ime: "Петар Петровић" };
   n = await zoviN(DOBAR);
-  provera("dan sa događajima: „ИМА ПРОМЕНА”, samo brojači veći od nule, traženi naslovi u jednom redu i višak knjiga kao „и још”", n.telo.includes("ИМА ПРОМЕНА") && !n.telo.includes("НЕМА") && n.telo.includes("Нових књига на полицама: 12") && n.telo.includes("Нових пријава: 1") && !n.telo.includes("Прочитано") && n.telo.includes("- „Кућа тишине”, Донато Каризи (3)") && n.telo.includes("- „Hohštapler”\n") && n.telo.includes("и још 16"), n.telo);
+  provera("dan sa događajima: „ИМА ПРОМЕНА”, samo brojači veći od nule, traženi naslovi u jednom redu i višak knjiga kao „и још”", n.telo.includes("ИМА ПРОМЕНА") && !n.telo.includes("НЕМА") && n.telo.includes("Нових књига на полицама: 12") && n.telo.includes("Нових пријава: 1") && !n.telo.includes("Прочитано") && n.telo.includes("- „Кућа тишине”, Донато Каризи (3)") && n.telo.includes("- „Hohštapler”: нема у фонду\n") && n.telo.includes("и још 16"), n.telo);
   provera("privatnost: i kad bi baza vratila podatke o članu, tekst ih ne ispisuje", !/TAJNI-ID|Петровић|pera|0101228/.test(n.telo), n.telo);
+  provera("bez migracije 0039 (nema brojeva iz fonda) red o policama ostaje kakav je bio", n.telo.includes("Нових књига на полицама: 12\n"), n.telo);
+  stanje.pregledDana = { ...PRAZNO, novo_na_policama: 3, novo_iz_fonda: 1, novo_van_fonda: 2, van_fonda_ukupno: 2, van_fonda: [{ naslov: "GORDOST I PREDRASUDA", autor: "Džejn Ostin" }, { naslov: "Dela", autor: "Eduar Leve" }] };
+  stanje.fond = [
+    { id: "f1", naslov: "Гордост и предрасуда", autor: "Џејн Остин", u_fondu: true },
+    { id: "f2", naslov: "Дела", autor: "Лујза Лабе", u_fondu: true },
+    { id: "f3", naslov: "Dela", autor: "Eduar Leve", u_fondu: false },
+  ];
+  n = await zoviN(DOBAR);
+  provera("provera fonda: broj iz fonda i van njega, „можда имамо” samo za istog autora i samo za knjigu iz fonda", n.telo.includes("Нових књига на полицама: 3 (у фонду 1, није у фонду 2)") && n.telo.includes("- „GORDOST I PREDRASUDA”, Džejn Ostin: можда имамо „Гордост и предрасуда”, Џејн Остин\n") && n.telo.includes("- „Dela”, Eduar Leve: нема у фонду\n"), n.telo);
+  stanje.fondGreska = true;
+  const tisina = console.error; console.error = () => {};
+  n = await zoviN(DOBAR);
+  console.error = tisina;
+  stanje.fondGreska = false;
+  provera("neuspela provera fonda ne obara pregled i ne tvrdi da knjige nema", n.status === 200 && (n.telo.match(/провера није успела/g) ?? []).length === 2 && !n.telo.includes("нема у фонду"), n.telo);
+  stanje.upitiFonda = [];
+  stanje.pregledDana = PRAZNO;
+  await zoviN(DOBAR);
+  provera("dan bez novih naslova ne pretražuje fond", stanje.upitiFonda.length === 0, stanje.upitiFonda);
   stanje.novostiGreska = true;
   const tiho = console.error; console.error = () => {};
   n = await zoviN(DOBAR);
@@ -3616,6 +3639,34 @@ faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): tajni klj
   stanje.novostiGreska = false;
   provera("kad baza ne radi: 500 bez detalja (nikad „nema promena”)", n.status === 500 && !/baza ne radi|ПРОМЕНА/.test(n.telo), n);
   delete process.env.NOVOSTI_KLJUC;
+}
+
+faza("16h. „Да ли је ово та књига?” (provera-fonda.js, ručni upis): poklapanje naslova i autora");
+{
+  const { nadjiSlicne, oceni, NAJVISE_SLICNIH } = await import("../src/lib/provera-fonda.js");
+  const TT = (await import("../src/lib/tekst.js")).tekst;
+  const izvor = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const o = (n1, a1, n2, a2, opcije) => oceni({ naslov: n1, autor: a1 }, { naslov: n2, autor: a2 }, opcije);
+  provera("pismo, kvačice, velika slova i podnaslov ne smetaju", o("Na drini cuprija", "Andric", "На Дрини ћуприја : роман", "Иво Андрић") > 10 && o("GORDOST I PREDRASUDA", "Džejn Ostin", "Гордост и предрасуда", "Џејн Остин") > 10);
+  provera("obrnuto ime, samo prezime, inicijali i sitna greška u kucanju", o("Seobe", "Crnjanski Miloš", "Сеобе", "Милош Црњански") > 10 && o("Mali princ", "Egziperi", "Mali princ", "Антоан де Сент-Егзипери") > 10 && o("Hari Poter i Kamen mudrosti", "Dž. K. Rouling", "Hari Poter i kamen mudrosti", "Џоан Кетлин Роулинг") > 10 && o("Prokleta avlja", "Ivo Andrić", "Prokleta avlija", "Иво Андрић") > 10);
+  provera("tom bez broja: „Kod Hiperborejaca I” liči na „Код Хиперборејаца”", o("Kod Hiperborejaca I", "Miloš Crnjanski", "Код Хиперборејаца", "Милош Црњански") > 10);
+  provera("drugi naslov istog autora, isti kratak naslov drugog autora i samo isto ime nisu ista knjiga", o("Znakovi pored puta", "Ivo Andrić", "Prokleta avlija", "Иво Андрић") === 0 && o("Dela", "Eduar Leve", "Дела", "Лујза Лабе") === 0 && o("Pesme", "Ivan Lalić", "Pesme", "Ivan Marković") === 0);
+  provera("isti duži naslov drugog autora se nudi članu, ali ne ulazi u izveštaj; isto i kad autor u bazi nije upisan", o("Pride and Prejudice", "Jane Austen", "Pride and Prejudice", "Џејн Остин") === 3 && o("Pride and Prejudice", "Jane Austen", "Pride and Prejudice", "Џејн Остин", { sigurno: true }) === 0 && o("Bukvar", "Vuk", "Буквар", null) > 0 && o("Bukvar", "Vuk", "Буквар", null, { sigurno: true }) === 0);
+  provera("prazan ili besmislen unos ne nalazi ništa i ne puca", o("", "", "Seobe", "Miloš Crnjanski") === 0 && o("!!!", "Andrić", "!!!", "Andrić") === 0 && (await nadjiSlicne(async () => { throw new Error("ne sme da se zove"); }, { naslov: "!", autor: "" })).length === 0);
+  const upiti = [];
+  const baza = [
+    { id: "1", naslov: "Seobe", autor: "Miloš Crnjanski", u_fondu: false },
+    ...["2", "3", "4", "5"].map((id) => ({ id, naslov: "Сеобе", autor: "Милош Црњански", u_fondu: true })),
+    { id: "6", naslov: "Dnevnik o Čarnojeviću", autor: "Miloš Crnjanski", u_fondu: true },
+  ];
+  const nadjene = await nadjiSlicne(async (u, n) => { upiti.push([u, n]); return baza; }, { naslov: "Сеобе", autor: "Милош Црњански" });
+  provera("najviše tri predloga, bez ponavljanja, knjige iz fonda prve", nadjene.length === NAJVISE_SLICNIH && nadjene.every((k) => k.u_fondu) && new Set(nadjene.map((k) => k.id)).size === 3, nadjene);
+  provera("traži se po naslovu i po autoru, najviše 50 redova", JSON.stringify(upiti) === JSON.stringify([["seobe", 50], ["milos crnjanski", 50]]), upiti);
+
+  const P = izvor("src/pages/Pretraga.jsx"), K = izvor("src/lib/knjige.js"), C = izvor("src/components/SlicneKnjige.jsx");
+  provera("ručni upis prvo proverava, a upisuje tek kad sličnih nema ili kad član kaže da nije ta knjiga", /const nadjene = await slicneZaRucno\(rucnoNaslov, rucnoAutor\);\s*if \(nadjene\.length\) \{\s*setSlicne\(nadjene\);\s*return/.test(P) && /onNijedna=\{\(\) => zavrsiRucno\(\(\) => dodajRucno\(/.test(P) && /onIzbor=\{\(k\) => zavrsiRucno\(\(\) => dodajPotvrdjenu\(clan\.id, k\.id\)\)\}/.test(P));
+  provera("potvrđena knjiga ne menja stanje ako je već na polici; neuspela provera ne sprečava upis", /ignoreDuplicates: true/.test(K.slice(K.indexOf("function dodajPotvrdjenu"), K.indexOf("function dodajRucno"))) && /slicneZaRucno[^]{0,260}catch \(e\) \{[^]{0,120}return \[\];/.test(K));
+  provera("pitanje ne pominje dostupnost ni COBISS (CLAUDE.md, „Šta se ne radi”)", !/u_fondu|broj_slobodnih|broj_primeraka|COBISS/.test(C) && !/COBISS|доступн|слободн|примерак/i.test(JSON.stringify(TT.pretraga.slicne)));
 }
 
 faza("11. Tajne");

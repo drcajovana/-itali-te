@@ -4,9 +4,10 @@ import Dijalog from "../components/Dijalog.jsx";
 import RezultatKnjige from "../components/RezultatKnjige.jsx";
 import SkenerKoda from "../components/SkenerKoda.jsx";
 import Sklopivo from "../components/Sklopivo.jsx";
+import SlicneKnjige from "../components/SlicneKnjige.jsx";
 import { porukaGreske } from "../lib/api.js";
 import { useAuth } from "../lib/auth-context.js";
-import { dodajNaPolicu, dodajRucno, izLinka, pretraziGoogle, stranaPretrage } from "../lib/knjige.js";
+import { dodajNaPolicu, dodajPotvrdjenu, dodajRucno, izLinka, pretraziGoogle, slicneZaRucno, stranaPretrage } from "../lib/knjige.js";
 import { priseti, zapamti } from "../lib/pretraga-pamcenje.js";
 import { podrzanSkener } from "../lib/skener.js";
 import { rezultatiZaIsbn } from "../lib/skener-logika.js";
@@ -99,6 +100,7 @@ export default function Pretraga() {
   const [rucnoNaslov, setRucnoNaslov] = useState(ranije?.rucnoNaslov ?? "");
   const [rucnoAutor, setRucnoAutor] = useState(ranije?.rucnoAutor ?? "");
   const [rucno, setRucno] = useState({ saljem: false, poruka: null, greska: false });
+  const [slicne, setSlicne] = useState(null); // slične knjige iz baze: dok ih ima, umesto forme stoji pitanje
   // koje su kartice pod „Не налазите књигу?" otvorene
   const [otvoreno, setOtvoreno] = useState(ranije?.otvoreno ?? ZATVORENO);
   const prebaci = (koja) => setOtvoreno((o) => ({ ...o, [koja]: !o[koja] }));
@@ -227,11 +229,23 @@ export default function Pretraga() {
     if (rucno.saljem) return;
     if (!rucnoNaslov.trim() || !rucnoAutor.trim()) return setRucno({ saljem: false, poruka: T.rucno.obavezno, greska: true });
     setRucno({ saljem: true, poruka: null, greska: false });
+    const nadjene = await slicneZaRucno(rucnoNaslov, rucnoAutor);
+    if (nadjene.length) {
+      setSlicne(nadjene);
+      return setRucno({ saljem: false, poruka: null, greska: false });
+    }
+    return zavrsiRucno(() => dodajRucno(clan.id, rucnoNaslov, rucnoAutor));
+  }
+
+  // `upis` je ili nov zapis (dodajRucno) ili knjiga koju je član prepoznao među sličnima (dodajPotvrdjenu)
+  async function zavrsiRucno(upis) {
+    setRucno({ saljem: true, poruka: null, greska: false });
     try {
-      await dodajRucno(clan.id, rucnoNaslov, rucnoAutor);
+      const r = await upis();
+      setSlicne(null);
       setRucnoNaslov("");
       setRucnoAutor("");
-      setRucno({ saljem: false, poruka: T.polica.dodato, greska: false });
+      setRucno({ saljem: false, poruka: r?.vec ? T.slicne.vecNaPolici : T.polica.dodato, greska: false });
     } catch (err) {
       console.error("ručni upis:", err);
       setRucno({ saljem: false, poruka: T.polica.nijeDodato, greska: true });
@@ -350,40 +364,53 @@ export default function Pretraga() {
 
           {/* 4. ručni upis */}
           <Sklopivo nivo="h3" naslov={T.rucno.naslov} ikona={IKONE.rucno} otvoreno={otvoreno.rucno} naPrebaci={() => prebaci("rucno")}>
-            <form onSubmit={dodajRucnoNaPolicu} className="space-y-3" noValidate>
-              <p className="text-sm text-mastilo-2">{T.rucno.uvod}</p>
-              <div>
-                <label htmlFor="rucno-naslov" className="text-sm font-medium text-mastilo-2">
-                  {T.rucno.naslovPolje}
-                </label>
-                <input
-                  id="rucno-naslov"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={300}
-                  value={rucnoNaslov}
-                  onChange={(e) => setRucnoNaslov(e.target.value)}
-                  className={`${polje} mt-1.5`}
-                />
-              </div>
-              <div>
-                <label htmlFor="rucno-autor" className="text-sm font-medium text-mastilo-2">
-                  {T.rucno.autorPolje}
-                </label>
-                <input
-                  id="rucno-autor"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={200}
-                  value={rucnoAutor}
-                  onChange={(e) => setRucnoAutor(e.target.value)}
-                  className={`${polje} mt-1.5`}
-                />
-              </div>
-              <button type="submit" disabled={rucno.saljem} className={dugme}>
-                {rucno.saljem ? tekst.opste.sacekajte : T.rucno.dugme}
-              </button>
-            </form>
+            {slicne ? (
+              <SlicneKnjige
+                knjige={slicne}
+                saljem={rucno.saljem}
+                onIzbor={(k) => zavrsiRucno(() => dodajPotvrdjenu(clan.id, k.id))}
+                onNijedna={() => zavrsiRucno(() => dodajRucno(clan.id, rucnoNaslov, rucnoAutor))}
+                onNazad={() => {
+                  setSlicne(null);
+                  setRucno({ saljem: false, poruka: null, greska: false });
+                }}
+              />
+            ) : (
+              <form onSubmit={dodajRucnoNaPolicu} className="space-y-3" noValidate>
+                <p className="text-sm text-mastilo-2">{T.rucno.uvod}</p>
+                <div>
+                  <label htmlFor="rucno-naslov" className="text-sm font-medium text-mastilo-2">
+                    {T.rucno.naslovPolje}
+                  </label>
+                  <input
+                    id="rucno-naslov"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={300}
+                    value={rucnoNaslov}
+                    onChange={(e) => setRucnoNaslov(e.target.value)}
+                    className={`${polje} mt-1.5`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rucno-autor" className="text-sm font-medium text-mastilo-2">
+                    {T.rucno.autorPolje}
+                  </label>
+                  <input
+                    id="rucno-autor"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={200}
+                    value={rucnoAutor}
+                    onChange={(e) => setRucnoAutor(e.target.value)}
+                    className={`${polje} mt-1.5`}
+                  />
+                </div>
+                <button type="submit" disabled={rucno.saljem} className={dugme}>
+                  {rucno.saljem ? T.rucno.proveravam : T.rucno.dugme}
+                </button>
+              </form>
+            )}
             {rucno.poruka && (
               <p role={rucno.greska ? "alert" : "status"} className={`mt-3 text-base font-medium ${rucno.greska ? "text-bordo" : ""}`}>
                 {rucno.poruka}

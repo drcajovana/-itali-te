@@ -122,7 +122,8 @@ try {
   const BELESKE36 = fajlovi.filter((f) => /^0036_/.test(f));
   const POLICA37 = fajlovi.filter((f) => /^0037_/.test(f));
   const DAN38 = fajlovi.filter((f) => /^0038_/.test(f));
-  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x) && !BELESKE36.includes(x) && !POLICA37.includes(x) && !DAN38.includes(x))) await pusti(f);
+  const FOND39 = fajlovi.filter((f) => /^0039_/.test(f));
+  for (const f of fajlovi.filter((x) => !KASNE.includes(x) && !POSLEDNJA.includes(x) && !NAKON.includes(x) && !STORAGE.includes(x) && !ISPRAVKA.includes(x) && !PUTANJA.includes(x) && !POLICA.includes(x) && !REZERVACIJE.includes(x) && !CITAOCI.includes(x) && !NABAVKA.includes(x) && !MODERACIJA.includes(x) && !POTPIS.includes(x) && !BLOKADE.includes(x) && !PREGLED.includes(x) && !IZDAVAC.includes(x) && !JEDINSTVEN.includes(x) && !KORICA27.includes(x) && !DOMENI28.includes(x) && !DOMENI29.includes(x) && !ZANR30.includes(x) && !SLIKA31.includes(x) && !STRANA32.includes(x) && !REDOSLED33.includes(x) && !STRANE34.includes(x) && !CILJEVI35.includes(x) && !BELESKE36.includes(x) && !POLICA37.includes(x) && !DAN38.includes(x) && !FOND39.includes(x))) await pusti(f);
 
   // Redovi koji su mogli da nastanu pre 0009 i 0010: nenormalizovan ISBN, nesigurna korica.
   await db.query(
@@ -2487,6 +2488,35 @@ try {
   }
   for (const f of DAN38) await pusti(f);
   ok(JSON.stringify(await pregled38("2020-07-11")) === JSON.stringify(await pregled38("2020-07-11")) && (await pregled38("2020-07-11")).novo_na_policama === 1 && (await otisakPolitika30()) === politikePre38, "0038 je idempotentna: drugo puštanje ne menja podatke ni politike");
+
+  faza("0039: pregled_dana kaže i koliko je novih knjiga iz fonda");
+  const pre39 = await pregled38(danas38);
+  for (const f of FOND39) await pusti(f);
+  let p39 = await pregled38(danas38);
+  const { novo_iz_fonda: iz39, novo_van_fonda: van39, ...ostalo39 } = p39;
+  ok(JSON.stringify(ostalo39) === JSON.stringify(pre39), "sve što je bilo u 0038 je isto", { pre39, ostalo39 });
+  ok(iz39 + van39 === p39.novo_na_policama, "iz fonda + van fonda = nove knjige na policama", p39);
+  const M39 = await noviClan(391);
+  const F39 = (await db.query("insert into knjige (naslov, autor, u_fondu, izvor) values ('P39 iz fonda', 'Autor', true, 'fond') returning id")).rows[0].id;
+  const V39 = (await db.query("insert into knjige (naslov, autor, u_fondu, izvor) values ('P39 van fonda', 'Autor', false, 'clan') returning id")).rows[0].id;
+  await db.query("insert into polica (clan_id, knjiga_id, status) values ($1, $2, 'zelim'), ($1, $3, 'zelim')", [M39, F39, V39]);
+  p39 = await pregled38(danas38);
+  ok(p39.novo_iz_fonda === iz39 + 1 && p39.novo_van_fonda === van39 + 1, "knjiga iz fonda i knjiga van fonda se broje odvojeno", p39);
+  ok(![M39, F39, V39].some((id) => JSON.stringify(p39).includes(id)) && !/Slika 391/.test(JSON.stringify(p39)), "ni u novom pregledu nema id-a ni imena");
+  // potvrda postojeće knjige pri ručnom upisu (dodajPotvrdjenu): ON CONFLICT DO NOTHING pod RLS-om
+  const POTVRDI = "insert into polica (clan_id, knjiga_id, status) values ($1, $2, 'zelim') on conflict (clan_id, knjiga_id) do nothing returning knjiga_id";
+  const B39 = await noviClan(392);
+  r = await kao("authenticated", B39, POTVRDI, [B39, F39]);
+  ok(r.redovi?.length === 1, "član potvrđuje knjigu iz fonda i ona ide na njegovu policu", r.greska?.message ?? r.redovi);
+  await db.query("update polica set status = 'procitano' where clan_id = $1 and knjiga_id = $2", [B39, F39]);
+  r = await kao("authenticated", B39, POTVRDI, [B39, F39]);
+  ok(r.redovi?.length === 0 && (await db.query("select status from polica where clan_id = $1 and knjiga_id = $2", [B39, F39])).rows[0].status === "procitano", "ponovna potvrda ne vraća pročitanu knjigu na listu želja", r.greska?.message ?? r.redovi);
+  for (const [uloga, sub] of [["anon", null], ["authenticated", BIB]]) {
+    r = await kao(uloga, sub, "select public.pregled_dana(current_date)");
+    ok(nemaPrava(r), `0039: ${uloga} i dalje ne sme da pozove pregled_dana`, r.greska?.message ?? r.redovi);
+  }
+  for (const f of FOND39) await pusti(f);
+  ok((await otisakPolitika30()) === politikePre38, "0039 je idempotentna i ne menja politike");
 
   faza("Opšta pravila");
   const javne = await db.query(`select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth

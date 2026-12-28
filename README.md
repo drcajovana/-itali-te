@@ -271,7 +271,7 @@ može da lažira izvor `'preuzeto'`. Preuzimanje sa linka proverava samo `test:a
   „Sadrži spojler”; izmena i brisanje (uz potvrdu) sopstvenog utiska. **Tuđi utisci**: samo oni koje RLS pokazuje, uz
   nadimak autora; tekst sa spojlerom je zamagljen dok se ne dodirne. Ni ovde nema filtriranja po vidljivosti u React
   kodu: pogled `utisci_sa_autorom` je `security_invoker`, pa važe politike tabele `utisci`.
-- **Ručni upis naslova koji nemamo** (pretraga) ostaje; takva knjiga ulazi u izveštaj za nabavku (`/bibliotekar/nabavka`).
+- **Ručni upis naslova koji nemamo** (pretraga) ostaje; pre upisa se u našoj bazi traži slična knjiga i član bira da li je to ta (`src/lib/provera-fonda.js`); takva knjiga ulazi u izveštaj za nabavku (`/bibliotekar/nabavka`).
 - Pravila (prelaz stanja, napredak, ocena, utisak) su u `src/lib/polica-logika.js`, upiti u `src/lib/polica.js`.
   `test:db` proverava pogled i napredak; `test:rls` (faza 12) isto na pravoj bazi.
 

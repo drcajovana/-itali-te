@@ -8,6 +8,7 @@ import { supabase } from "./supabase.js";
 import { GreskaApija, pozoviApi } from "./api.js";
 import { uIsbn13 } from "./isbn.js";
 import { BUCKET_KORICE, kodGreskeSlanja, putanjaIzAdrese, putanjaKorice } from "./korica-slika.js";
+import { nadjiSlicne } from "./provera-fonda.js";
 import { redZaUpis, urediPotvrdu } from "./red-knjige.js";
 
 // 1. Naša baza. Normalizaciju teksta (ćirilica/latinica) radi baza, u funkciji
@@ -109,7 +110,29 @@ export async function dodajNaPolicu(clanId, knjiga, status) {
   return { uFondu, korica, koricaObecanje };
 }
 
-// 4. Ručni upis: naslov i autor, ništa više. Ide na policu kao „želim da pročitam";
+// 4a. Provera pre ručnog upisa: slične knjige koje već imamo (najviše tri), da član izabere postojeću umesto novog zapisa.
+// Neuspela provera ne sme da spreči upis: tada se ponaša kao da sličnih nema.
+export async function slicneZaRucno(naslov, autor) {
+  try {
+    return await nadjiSlicne((upit, najvise) => pretraziNasuBazu(upit, { najvise }), { naslov, autor });
+  } catch (e) {
+    console.error("provera fonda pri ručnom upisu:", e);
+    return [];
+  }
+}
+
+// Član je potvrdio „ово је та књига": na listu želja, kao i ručni upis. Ako mu je knjiga već na polici, njeno stanje se NE menja.
+// Vraća { vec }: true kad je knjiga već bila na polici.
+export async function dodajPotvrdjenu(clanId, knjigaId) {
+  const { data, error } = await supabase
+    .from("polica")
+    .upsert({ clan_id: clanId, knjiga_id: knjigaId, status: "zelim" }, { onConflict: "clan_id,knjiga_id", ignoreDuplicates: true })
+    .select("knjiga_id");
+  if (error) throw error;
+  return { vec: data.length === 0 };
+}
+
+// 4b. Ručni upis: naslov i autor, ništa više. Ide na policu kao „želim da pročitam";
 // knjiga je „nije u fondu" i ulazi u izveštaj za nabavku.
 export function dodajRucno(clanId, naslov, autor) {
   const r = urediPotvrdu({ naslov, autor });
