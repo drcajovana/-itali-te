@@ -445,12 +445,13 @@ samo sa Google-ovih domena za slike). Migracija 0009 (okidač i lista domena) sp
 
 ## Dnevni pregled za Duet (api/novosti.js, migracije 0038 i 0039)
 
-- **Odluka vlasnice (2026-12-25):** njen Claude Duet jednom dnevno otvara `/api/novosti?kljuc=…` i objavljuje u svom kanalu samo kad piše „ИМА ПРОМЕНА". Bez mejla.
-- Sadržaj izlazi iz aplikacije (Pravila korišćenja: podaci se ne daju trećim licima), pa su u njemu **samo brojevi i naslovi**: nikad ime, nadimak, broj karte, id, ni
-  tekst utiska, beleške ili prijave. Naslov sa polica se ispisuje tek kad su ga istog dana dodala bar dva člana; knjige van fonda se ispisuju bez toga ko ih je dodao.
-  Ne dodavati polja koja vode do člana i ne povezivati Duet direktno sa bazom.
-- Jedina funkcija bez JWT-a i jedina na GET: pristup je tajni `NOVOSTI_KLJUC` (Vercel, najmanje 32 znaka); bez njega i sa pogrešnim ključem 404 pre čitanja baze.
-  Ključ se menja u Vercel-u (stara adresa odmah prestaje da radi). Baza: `public.pregled_dana`, samo `service_role`.
+- **Odluka vlasnice (2026-12-25, izmenjena 2026-12-28):** njen Claude Duet jednom dnevno otvara `/api/novosti` i objavljuje u svom kanalu samo kad piše „ИМА ПРОМЕНА". Bez mejla.
+  Adresa je **javna, bez ključa**: Duet odbija adrese sa ključem, a skriven ključ u putanji bi bio zaobilaženje toga.
+- Zato su u pregledu **samo brojevi i naslovi**: nikad ime, nadimak, broj karte, id, ni tekst utiska, beleške ili prijave, a ni broj novih članova i prijava (baza ih vraća,
+  `novosti-logika.js` ih ne ispisuje). Naslov sa polica se ispisuje tek kad su ga istog dana dodala bar dva člana; knjige van fonda se ispisuju bez toga ko ih je dodao.
+  Linkovi u naslovima se izbacuju. Ne dodavati polja koja vode do člana i ne povezivati Duet direktno sa bazom.
+- Jedina funkcija bez JWT-a i jedina na GET. Samo jučerašnji dan, bez parametara (sa „?" ide 308 na čistu adresu); odgovor se kešira 15 minuta, da čitanje ne optereti bazu.
+  Funkcija `public.pregled_dana` ostaje dostupna samo `service_role`.
 - `polica.kreirano` postavlja okidač; za redove pre 0038 je NULL. `izmenjeno` nije vreme dodavanja (menja se i sa stranom).
 
 ## Provera fonda (src/lib/provera-fonda.js)

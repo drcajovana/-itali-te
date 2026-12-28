@@ -1519,7 +1519,7 @@ const cir = {
     },
   },
 
-  // Dnevni pregled koji čita Duet (api/novosti.js): samo brojevi i naslovi, nikad podaci o članu.
+  // Dnevni pregled koji čita Duet (api/novosti.js): javan, samo brojevi i naslovi, nikad podaci o članu.
   novosti: {
     naslov: "Читалиште, преглед дана",
     imaPromena: "ИМА ПРОМЕНА",
@@ -1528,8 +1528,6 @@ const cir = {
       novo_na_policama: "Нових књига на полицама",
       procitano: "Прочитано",
       novi_utisci: "Нових утисака",
-      novi_clanovi: "Нових чланова",
-      nove_prijave: "Нових пријава",
     },
     trazene: "Исту књигу додало више читалаца",
     fond: "у фонду {iz}, није у фонду {van}",

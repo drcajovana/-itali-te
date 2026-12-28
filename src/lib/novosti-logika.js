@@ -1,22 +1,21 @@
 // Dnevni pregled za Duet (api/novosti.js): koji dan i kako glasi tekst. Čist modul, bez mreže i baze.
-// Ispisuju se samo polja nabrojana ovde; sve drugo što bi baza vratila se ne prikazuje.
+// Pregled je JAVAN. Ispisuju se samo polja nabrojana ovde; sve drugo što baza vrati (i broj novih članova i prijava) se ne prikazuje.
 import { tekst } from "./tekst.js";
 
 const DAN = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Belgrade", year: "numeric", month: "2-digit", day: "2-digit" });
 
-// „danas” ili (podrazumevano) „juce”, po beogradskom vremenu, kao YYYY-MM-DD
-export function danPregleda(koji, sada = new Date()) {
-  const danas = DAN.format(sada);
-  if (koji === "danas") return danas;
-  const d = new Date(`${danas}T12:00:00Z`);
+// Jučerašnji dan po beogradskom vremenu, kao YYYY-MM-DD
+export function jucerasnjiDan(sada = new Date()) {
+  const d = new Date(`${DAN.format(sada)}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 }
 
 const broj = (x) => (Number.isInteger(x) && x > 0 ? x : 0);
 const niz = (x) => (Array.isArray(x) ? x : []);
-const cist = (x) => String(x ?? "").replace(/\s+/g, " ").trim();
-const BROJACI = ["novo_na_policama", "procitano", "novi_utisci", "novi_clanovi", "nove_prijave"];
+// naslov upisuje član, a stranica je javna: bez linkova i novih redova
+const cist = (x) => String(x ?? "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim();
+const BROJACI = ["novo_na_policama", "procitano", "novi_utisci"];
 
 export const imaPromena = (p) => BROJACI.some((k) => broj(p?.[k]) > 0) || broj(p?.van_fonda_ukupno) > 0;
 

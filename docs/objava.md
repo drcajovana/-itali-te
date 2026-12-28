@@ -36,7 +36,7 @@ blokada i prijave, moderacija, članovi i štampa kartice, unos knjiga linkom i 
 1. Promenljive okruženja (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_ANON_KEY`,
    `SUPABASE_SERVICE_ROLE_KEY` (Secret), `GOOGLE_BOOKS_API_KEY`. `ZAHTEVI_BEZ_BAZE` **ne sme** biti postavljena. `INFOBIP_*` nisu
    potrebne (SMS nije u aplikaciji). Servisni ključ nikad sa `VITE_` prefiksom.
-2. Posle puštanja proveriti u pregledaču (Network): `/api/*` odgovara samo na POST (osim `/api/novosti`, koja je GET sa tajnim ključem), bez ključa u odgovoru; u zaglavljima stoje
+2. Posle puštanja proveriti u pregledaču (Network): `/api/*` odgovara samo na POST (osim `/api/novosti`, koja je javan GET: samo brojevi i naslovi), bez ključa u odgovoru; u zaglavljima stoje
    `X-Frame-Options`, `X-Content-Type-Options` (vercel.json) i `/sw.js` ima `no-cache`.
 3. Domen i HTTPS (obavezan za instalaciju na telefon). Adresa koja se deli članovima mora da bude konačna: promena domena kasnije
    ruši instalirane ikone i ulogovane sesije.

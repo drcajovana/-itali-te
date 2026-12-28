@@ -21,8 +21,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const KLJUC_ANON = "lazni-anon-kljuc-xyz";
 const KLJUC_SERVIS = "lazni-servisni-kljuc-xyz";
 const KLJUC_GOOGLE = "lazni-google-kljuc-xyz";
-const KLJUC_NOVOSTI = "lazni-novosti-kljuc-0123456789-abcdefghij";
-const TAJNE = [KLJUC_ANON, KLJUC_SERVIS, KLJUC_GOOGLE, KLJUC_NOVOSTI];
+const TAJNE = [KLJUC_ANON, KLJUC_SERVIS, KLJUC_GOOGLE];
 
 const CLANOVI = {
   "tok-a": { id: randomUUID(), aktivan: true, uloga: "citalac" },
@@ -3576,11 +3575,14 @@ faza("16f. „Шта да читам следеће” na početnoj (sledece-log
   provera("privatnost: blok ne prikazuje nikakve podatke drugih članova (nema nadimaka, imena ni brojača čitalaca)", !/nadimak|citaoca|clan\./.test(kodC));
 }
 
-faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): tajni ključ, samo brojevi i naslovi");
+faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): javan, samo brojevi i naslovi");
 {
   const N = await import("../src/lib/novosti-logika.js");
-  const novosti = (await import("../api/novosti.js")).default;
-  const zoviN = async (adresa, method = "GET") => {
+  // svaki uvoz sa drugim „?" je nova instanca funkcije, sa praznim kešom
+  let instanca = 0;
+  const nova = async () => (await import(`../api/novosti.js?${++instanca}`)).default;
+  const zoviN = async (adresa = DOBAR, method = "GET", novosti = null) => {
+    novosti ??= await nova();
     const zaglavlja = {};
     const res = { statusCode: 0, telo: "", setHeader(k, v) { zaglavlja[k.toLowerCase()] = v; }, end(t) { this.telo = t ?? ""; } };
     await novosti({ method, url: adresa, headers: {} }, res);
@@ -3588,31 +3590,34 @@ faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): tajni klj
     return { status: res.statusCode, telo: res.telo, zaglavlja };
   };
   const PRAZNO = { novo_na_policama: 0, procitano: 0, novi_utisci: 0, novi_clanovi: 0, nove_prijave: 0, trazene: [], van_fonda_ukupno: 0, van_fonda: [] };
-  const DOBAR = "/api/novosti?kljuc=" + KLJUC_NOVOSTI;
+  const DOBAR = "/api/novosti";
 
-  delete process.env.NOVOSTI_KLJUC;
   let preN = stanje.zahteviKaBazi;
-  const bezPodesavanja = [await zoviN(DOBAR), await zoviN("/api/novosti?kljuc="), await zoviN("/api/novosti")];
-  process.env.NOVOSTI_KLJUC = "kratak";
-  bezPodesavanja.push(await zoviN("/api/novosti?kljuc=kratak"));
-  provera("bez podešenog ključa (ili sa ključem kraćim od 32 znaka) adresa ne radi: 404, bez čitanja baze", bezPodesavanja.every((x) => x.status === 404) && stanje.zahteviKaBazi === preN, bezPodesavanja.map((x) => x.status));
-  process.env.NOVOSTI_KLJUC = KLJUC_NOVOSTI;
-  const pogresni = [];
-  for (const a of ["/api/novosti", "/api/novosti?kljuc=", "/api/novosti?kljuc=pogresan", DOBAR + "x", DOBAR.slice(0, -1)]) pogresni.push(await zoviN(a));
-  provera("bez ključa ili sa pogrešnim: 404, isti odgovor, bez čitanja baze", pogresni.every((x) => x.status === 404 && x.telo === pogresni[0].telo) && stanje.zahteviKaBazi === preN, pogresni.map((x) => x.status));
   const post = await zoviN(DOBAR, "POST");
   provera("POST: 405 sa Allow: GET", post.status === 405 && post.zaglavlja.allow === "GET", post.status);
+  const saUpitom = [];
+  for (const u of ["?", "?kljuc=nesto", "?dan=danas", "?x=1"]) saUpitom.push(await zoviN(DOBAR + u));
+  provera("adresa sa bilo kakvim parametrom se preusmerava na čistu, bez čitanja baze (keš ne može da se zaobiđe)", saUpitom.every((x) => x.status === 308 && x.zaglavlja.location === DOBAR && x.telo === "") && stanje.zahteviKaBazi === preN, saUpitom);
 
   stanje.pregledDana = PRAZNO;
   let n = await zoviN(DOBAR);
-  provera("dan bez događaja: „НЕМА ПРОМЕНА”, bez brojača; običan tekst, bez keša i indeksiranja", n.status === 200 && n.telo.includes("НЕМА ПРОМЕНА") && n.telo.trim().split("\n").length === 2 && n.zaglavlja["content-type"].startsWith("text/plain") && n.zaglavlja["cache-control"] === "no-store" && /noindex/.test(n.zaglavlja["x-robots-tag"]), n);
-  provera("podrazumevano je juče, a dan=danas daje današnji datum (Beograd)", stanje.trazeniDani.at(-1) === N.danPregleda("juce") && (await zoviN(DOBAR + "&dan=danas")).status === 200 && stanje.trazeniDani.at(-1) === N.danPregleda("danas"), stanje.trazeniDani);
-  provera("dan se računa po beogradskom vremenu (leti i zimi, i preko Nove godine)", N.danPregleda("danas", new Date("2026-07-10T22:30:00Z")) === "2026-07-11" && N.danPregleda("juce", new Date("2026-07-10T21:30:00Z")) === "2026-07-09" && N.danPregleda(null, new Date("2026-12-31T23:30:00Z")) === "2026-12-31" && N.danPregleda("nesto", new Date("2027-01-01T12:00:00Z")) === "2026-12-31");
-
-  stanje.pregledDana = { ...PRAZNO, novo_na_policama: 12, nove_prijave: 1, trazene: [{ naslov: "Кућа\nтишине", autor: "Донато Каризи", citalaca: 3, clan_id: "TAJNI-ID", ime: "Петар Петровић" }], van_fonda_ukupno: 17, van_fonda: [{ naslov: "Hohštapler", autor: "—", nadimak: "pera" }], broj_kartice: "0101228", ime: "Петар Петровић" };
+  provera("dan bez događaja: „НЕМА ПРОМЕНА”, bez brojača; običan tekst, keš 15 minuta, bez indeksiranja", n.status === 200 && n.telo.includes("НЕМА ПРОМЕНА") && n.telo.trim().split("\n").length === 2 && n.zaglavlja["content-type"].startsWith("text/plain") && n.zaglavlja["cache-control"] === "public, max-age=0, s-maxage=900" && /noindex/.test(n.zaglavlja["x-robots-tag"]), n);
+  provera("traži se samo jučerašnji dan", stanje.trazeniDani.at(-1) === N.jucerasnjiDan(), stanje.trazeniDani);
+  provera("juče se računa po beogradskom vremenu (leti i zimi, i preko Nove godine)", N.jucerasnjiDan(new Date("2026-07-10T22:30:00Z")) === "2026-07-10" && N.jucerasnjiDan(new Date("2026-07-10T21:30:00Z")) === "2026-07-09" && N.jucerasnjiDan(new Date("2026-12-31T23:30:00Z")) === "2026-12-31" && N.jucerasnjiDan(new Date("2027-01-01T12:00:00Z")) === "2026-12-31");
+  const ista = await nova();
+  preN = stanje.zahteviKaBazi;
+  await Promise.all([zoviN(DOBAR, "GET", ista), zoviN(DOBAR, "GET", ista), zoviN(DOBAR, "GET", ista)]);
+  await zoviN(DOBAR, "GET", ista);
+  provera("više zahteva zaredom i istovremeno: baza se čita jednom", stanje.zahteviKaBazi === preN + 1, stanje.zahteviKaBazi - preN);
+  stanje.pregledDana = { ...PRAZNO, novi_clanovi: 4, nove_prijave: 2 };
   n = await zoviN(DOBAR);
-  provera("dan sa događajima: „ИМА ПРОМЕНА”, samo brojači veći od nule, traženi naslovi u jednom redu i višak knjiga kao „и још”", n.telo.includes("ИМА ПРОМЕНА") && !n.telo.includes("НЕМА") && n.telo.includes("Нових књига на полицама: 12") && n.telo.includes("Нових пријава: 1") && !n.telo.includes("Прочитано") && n.telo.includes("- „Кућа тишине”, Донато Каризи (3)") && n.telo.includes("- „Hohštapler”: нема у фонду\n") && n.telo.includes("и још 16"), n.telo);
+  provera("novi članovi i prijave se ne otkrivaju javno, ni kao promena", n.telo.includes("НЕМА ПРОМЕНА") && !/члан|пријав|[^.\d]4|[^.\d]2\n/i.test(n.telo.split("\n").slice(1).join("\n")), n.telo);
+
+  stanje.pregledDana = { ...PRAZNO, novo_na_policama: 12, novi_utisci: 1, trazene: [{ naslov: "Кућа\nтишине", autor: "Донато Каризи", citalaca: 3, clan_id: "TAJNI-ID", ime: "Петар Петровић" }], van_fonda_ukupno: 17, van_fonda: [{ naslov: "Hohštapler", autor: "—", nadimak: "pera" }], broj_kartice: "0101228", ime: "Петар Петровић" };
+  n = await zoviN(DOBAR);
+  provera("dan sa događajima: „ИМА ПРОМЕНА”, samo brojači veći od nule, traženi naslovi u jednom redu i višak knjiga kao „и још”", n.telo.includes("ИМА ПРОМЕНА") && !n.telo.includes("НЕМА") && n.telo.includes("Нових књига на полицама: 12") && n.telo.includes("Нових утисака: 1") && !n.telo.includes("Прочитано") && n.telo.includes("- „Кућа тишине”, Донато Каризи (3)") && n.telo.includes("- „Hohštapler”: нема у фонду\n") && n.telo.includes("и још 16"), n.telo);
   provera("privatnost: i kad bi baza vratila podatke o članu, tekst ih ne ispisuje", !/TAJNI-ID|Петровић|pera|0101228/.test(n.telo), n.telo);
+  provera("link upisan u naslov se ne prenosi", !/https?:|www|zlo/.test(N.tekstNovosti({ dan: "2026-12-27", van_fonda_ukupno: 1, van_fonda: [{ naslov: "Knjiga https://zlo.example/x i www.zlo.example", autor: "HTTP://zlo.example" }] }).toLowerCase()));
   provera("bez migracije 0039 (nema brojeva iz fonda) red o policama ostaje kakav je bio", n.telo.includes("Нових књига на полицама: 12\n"), n.telo);
   stanje.pregledDana = { ...PRAZNO, novo_na_policama: 3, novo_iz_fonda: 1, novo_van_fonda: 2, van_fonda_ukupno: 2, van_fonda: [{ naslov: "GORDOST I PREDRASUDA", autor: "Džejn Ostin" }, { naslov: "Dela", autor: "Eduar Leve" }] };
   stanje.fond = [
@@ -3637,8 +3642,14 @@ faza("16g. Dnevni pregled za Duet (api/novosti.js, novosti-logika.js): tajni klj
   n = await zoviN(DOBAR);
   console.error = tiho;
   stanje.novostiGreska = false;
-  provera("kad baza ne radi: 500 bez detalja (nikad „nema promena”)", n.status === 500 && !/baza ne radi|ПРОМЕНА/.test(n.telo), n);
-  delete process.env.NOVOSTI_KLJUC;
+  provera("kad baza ne radi: 500 bez detalja (nikad „nema promena”) i bez keširanja", n.status === 500 && n.zaglavlja["cache-control"] === "no-store" && !/baza ne radi|ПРОМЕНА/.test(n.telo), n);
+  const oporavak = await nova();
+  stanje.novostiGreska = true;
+  console.error = () => {};
+  const pala = await zoviN(DOBAR, "GET", oporavak);
+  console.error = tiho;
+  stanje.novostiGreska = false;
+  provera("posle greške sledeći zahtev ponovo čita bazu", pala.status === 500 && (await zoviN(DOBAR, "GET", oporavak)).status === 200);
 }
 
 faza("16h. „Да ли је ово та књига?” (provera-fonda.js, ručni upis): poklapanje naslova i autora");
