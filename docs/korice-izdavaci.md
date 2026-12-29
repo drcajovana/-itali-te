@@ -15,7 +15,7 @@ npm run admin:obogati-korice -- --izdavac=laguna --open-library  # za knjige koj
 - Jedan zahtev u sekundi (i duže ako robots.txt traži Crawl-delay), User-Agent `Citaliste-NBDN/1.0 (biblioteka Negotin)`, robots.txt za svaku adresu, prekid na HTTP 429 i 403.
 - Svaki odgovor se kešira na disku (`uvoz/kes-korice/`, van GitHub-a), pa se isti zahtev ne ponavlja. Stanje po knjizi je u `uvoz/korice-<izdavac>.json`; ponovno pokretanje nastavlja gde je stalo.
 - Čita se samo naslov, ISBN i adresa slike (parser-knjige.js); **opis se ne čuva**. Ostala polja knjige se ne menjaju.
-- Link se prihvata samo ako se poklapa ISBN ili naslov; inače se preskače i upisuje u izveštaj.
+- Link se prihvata samo ako se poklapa ISBN, ili naslov i autor (od 2026-12-29; ranije je bio dovoljan naslov); inače se preskače i upisuje u izveštaj.
 - Slika: jpeg, png ili webp po sadržaju, veća od 1 KB, sa domena iz bele liste (`DOZVOLJENI_DOMENI_KORICA`) ili sa domena koje je za tog izdavača dozvolila vlasnica (`slikeDomeni` u `IZDAVACI`; za Lagunu `laguna.oozmi-cdn.com`, od 2026-11-20, samo u ovoj skripti); Open Library samo `covers.openlibrary.org` (i njegovo preusmeravanje na archive.org).
 - Upis samo uz `korice_url is null`: postojeća korica se nikad ne prepisuje.
 
@@ -74,7 +74,7 @@ Stanje je u `uvoz/korice-sve.json` (nastavlja se gde je stalo; „nije nađeno" 
 nije nađeno), tabela po izdavaču i spisak izdavača BEZ podrške u skripti (kandidati za proveru robots.txt-a i pretrage po ISBN-u pre uključivanja).
 
 ## Pogađanje adrese (Laguna)
-1. Ceo naslov, pa naslov bez podnaslova (`slug`) traži se u sitemap-u; stranica se prihvata po ISBN-u **ili** naslovu.
+1. Ceo naslov, pa naslov bez podnaslova (`slug`) traži se u sitemap-u; stranica se prihvata po ISBN-u, **ili** po naslovu ako se poklapa i autor.
 2. Prošireno (verzija pravila 3), samo ako 1. nije dalo prihvaćenu stranicu: serija sa brojem (`Knj. 3, Materinstvo` → `…-3-materinstvo`), `Deo 1`/`Deo 2` (→ `…-deo-prvi`/`…-deo-drugi`) i varijante po pismu
    (`…-cirilica`, `…-latinica`). Adresa se uzima samo ako postoji u sitemap-u (ne izmišlja se), najviše tri po knjizi, a stranica se prihvata **samo po ISBN-u**: knjige iz iste serije imaju skoro isti naslov.
 3. Ako izabrana slika ne može da se preuzme (npr. prevelika), probaju se najviše dve druge predložene sa iste stranice (`alternativneKorice`).

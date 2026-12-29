@@ -155,7 +155,7 @@ menjaš ovaj red", ali ne i „smeš da menjaš ovu kolonu".
   kopiranje slike (uslovi korišćenja); `korice_poreklo` čuva odakle je uzeta.
 - **Odluka vlasnice (2026-11-20): dozvoljena je administratorska skripta `scripts/obogati-korice.mjs`** koja za knjige iz FONDA bez korice nalazi stranicu knjige kod
   izdavača i preuzima koricu u naš Storage (kao `korica-iz-linka`, `korice_izvor = 'preuzeto'`). Ovo je izuzetak od pravila „nikad automatskim obilaskom": samo fond, jedan
-  izdavač po pokretanju, probni režim podrazumevan, robots.txt, 1 zahtev u sekundi, prekid na 429 i 403, keš na disku, poklapanje ISBN-a ili naslova, bez opisa. Izdavač
+  izdavač po pokretanju, probni režim podrazumevan, robots.txt, 1 zahtev u sekundi, prekid na 429 i 403, keš na disku, poklapanje ISBN-a, ili naslova i autora, bez opisa. Izdavač
   se uključuje tek kad se proveri (`IZDAVACI` u `src/lib/korice-izdavaci.js`, `docs/korice-izdavaci.md`). Domen izvora slike mora da bude na beloj listi ili u `slikeDomeni` tog izdavača (za Lagunu `laguna.oozmi-cdn.com`, dozvoljen samo u skripti, ne u opštoj listi).
   **Delfi knjižare (odluka vlasnice, 2026-11-20): dozvoljeni su probni režim i, posle provere uzorka, upis** za knjige iz fonda koje izdavači nisu pokrili (`--izdavac=delfi`). Delfi je knjižara
   bez robots.txt-a i sitemap-a; koristi se njihova pretraga po naslovu (isti GET poziv kao njihova stranica), a prihvata se samo proizvod sa istim ISBN-om. Ista pravila: 1 zahtev u

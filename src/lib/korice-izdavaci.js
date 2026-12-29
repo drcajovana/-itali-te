@@ -343,7 +343,21 @@ export function sireAdrese(naslov, indeks, vecProbane = []) {
 
 const reci = (t) => normTekst(String(t ?? "").normalize("NFC")).replace(/[^a-z0-9]+/g, " ").trim();
 
-// Pravilo 6: stranica odgovara knjizi samo ako se poklapa ISBN ILI naslov (normalizovan: pismo, kvačice, znaci; podnaslov
+// Isti autor: poklapa se prezime, a ako obe strane imaju i ime, bar jedno ime počinje istim slovom („L. Frenk Baum" i „Frenk Baum").
+// Nepoznat autor na bilo kojoj strani i „Grupa autora" nisu potvrda.
+export function istiAutor(autorKnjige, autoriStranice) {
+  const osobe = (x) => [x].flat().flatMap((t) => String(t ?? "").split(/[,;]/)).map((t) => reci(t).split(" ").filter(Boolean)).filter((r) => r.length);
+  const strana = osobe(autoriStranice);
+  return osobe(autorKnjige).some((a) => strana.some((b) => {
+    if (a.at(-1) !== b.at(-1) || a.at(-1).length < 2) return false;
+    const imenaA = a.slice(0, -1);
+    const imenaB = b.slice(0, -1);
+    return !imenaA.length || !imenaB.length || imenaA.some((x) => imenaB.some((y) => x[0] === y[0]));
+  }));
+}
+
+// Pravilo 6: stranica odgovara knjizi ako se poklapa ISBN, ili naslov I autor (odluka vlasnice, 2026-12-29: sam naslov je davao korice
+// drugih knjiga, npr. „Nož"). Naslov se poredi normalizovan (pismo, kvačice, znaci; podnaslov
 // posle „ : " se ne traži na obe strane). Vraća { ok, po } (po: "isbn" | "naslov") ili { ok: false, razlog }.
 export function stranicaOdgovara(knjiga, stranica) {
   if (knjiga.isbn && stranica.isbn && knjiga.isbn === stranica.isbn) return { ok: true, po: "isbn" };
@@ -351,7 +365,9 @@ export function stranicaOdgovara(knjiga, stranica) {
   const b = reci(stranica.naslov);
   if (a && b) {
     const glavni = (t) => reci(String(t).split(/\s+[:/]\s+/)[0]);
-    if (a === b || glavni(knjiga.naslov) === glavni(stranica.naslov) || a.startsWith(`${b} `) || b.startsWith(`${a} `)) return { ok: true, po: "naslov" };
+    if (a === b || glavni(knjiga.naslov) === glavni(stranica.naslov) || a.startsWith(`${b} `) || b.startsWith(`${a} `)) {
+      return istiAutor(knjiga.autor, stranica.autori) ? { ok: true, po: "naslov" } : { ok: false, razlog: "naslov je isti, ali se ne poklapaju ni ISBN ni autor" };
+    }
   }
   return { ok: false, razlog: stranica.isbn && knjiga.isbn ? "ISBN i naslov na stranici su drugačiji" : "naslov na stranici je drugačiji, a ISBN se ne može uporediti" };
 }
